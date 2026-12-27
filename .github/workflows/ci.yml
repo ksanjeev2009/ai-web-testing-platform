@@ -1,4 +1,4 @@
-name: CI — Agent 1 (Browser Testing)
+name: CI — Agents 1 & 2
 
 on:
   push:
@@ -44,5 +44,5 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Run unit and email dataset tests
+      - name: Run all automated agent tests
         run: npm test

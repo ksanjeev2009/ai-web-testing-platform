@@ -4,8 +4,9 @@
 This repository is an incremental monorepo for a 10-agent AI Web App Testing Platform.
 Currently implemented:
 - **Agent 1 (`agents/browser-testing/`)** — AI Browser Testing Agent (Playwright-based, deterministic test execution, optional read-only AI failure explanations).
+- **Agent 2 (`agents/api-testing/`)** — AI API & Backend Testing Agent (HTTP GET/POST/PUT/PATCH/DELETE testing, status/header/JSON validation, SSRF/redirect guards, redaction).
 
-Agents 2–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
+Agents 3–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
 
 ## Engineering Rules
 - Use strict TypeScript (`npm run typecheck`) and Node ESM (`"type": "module"`, `.js` extensions on relative imports).

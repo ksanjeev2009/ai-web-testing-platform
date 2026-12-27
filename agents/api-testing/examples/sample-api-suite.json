@@ -1,0 +1,32 @@
+{
+  "testCases": [
+    {
+      "id": "health-check",
+      "name": "API health endpoint responds 200",
+      "description": "Verifies /api/health returns JSON with status ok.",
+      "method": "GET",
+      "pathOrUrl": "/api/health",
+      "expectedStatus": 200,
+      "expectedContentType": "application/json",
+      "requiredJsonFields": ["status"],
+      "jsonAssertions": [
+        { "type": "equals", "path": "status", "expected": "ok" }
+      ]
+    },
+    {
+      "id": "create-item",
+      "name": "Create item with JSON body",
+      "description": "Verifies POST /api/items returns HTTP 201 and created item fields.",
+      "method": "POST",
+      "pathOrUrl": "/api/items",
+      "body": { "name": "Smoke Item", "active": true },
+      "expectedStatus": 201,
+      "expectedContentType": "application/json",
+      "requiredJsonFields": ["data.id", "data.name"],
+      "jsonAssertions": [
+        { "type": "equals", "path": "data.name", "expected": "Smoke Item" },
+        { "type": "typeIs", "path": "data.active", "expectedType": "boolean" }
+      ]
+    }
+  ]
+}
