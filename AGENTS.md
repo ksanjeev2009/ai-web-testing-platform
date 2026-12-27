@@ -7,8 +7,9 @@ Currently implemented:
 - **Agent 2 (`agents/api-testing/`)** — AI API & Backend Testing Agent (HTTP GET/POST/PUT/PATCH/DELETE testing, status/header/JSON validation, SSRF/redirect guards, redaction).
 - **Agent 3 (`agents/media-upload-testing/`)** — AI File Upload & Media Testing Agent (multipart uploads, filename/traversal/MIME/size guards, media retrieval via Agent 2, preview checks via Agent 1).
 - **Agent 4 (`agents/chatbot-eval/`)** — AI Chatbot & Model Evaluation Agent (multi-turn conversations, deterministic assertions/rubrics, repeatability, synthetic-secret guards, evidence-backed model comparison).
+- **Agent 5 (`agents/performance-testing/`)** — AI Performance Testing Agent (bounded HTTP latency/percentiles/concurrency via Agent 2, browser page-load/FCP/LCP/CLS/resource timing via Agent 1, baseline comparison, hard safety caps).
 
-Agents 5–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
+Agents 6–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
 
 ## Engineering Rules
 - Use strict TypeScript (`npm run typecheck`) and Node ESM (`"type": "module"`, `.js` extensions on relative imports).

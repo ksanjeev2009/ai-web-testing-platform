@@ -1,0 +1,29 @@
+{
+  "testCases": [
+    {
+      "id": "fast-baseline",
+      "name": "Fast endpoint baseline",
+      "description": "Single-request latency and payload baseline.",
+      "profile": "single-baseline",
+      "pathOrUrl": "/api/fast",
+      "method": "GET",
+      "thresholds": {
+        "maxAvgLatencyMs": 500,
+        "maxErrorRate": 0
+      }
+    },
+    {
+      "id": "bounded-repeat",
+      "name": "Repeated latency sampling",
+      "description": "Collects 5 bounded sequential samples to compute p50 and p95.",
+      "profile": "sequential-repeat",
+      "pathOrUrl": "/api/fast",
+      "method": "GET",
+      "sampleCount": 5,
+      "thresholds": {
+        "maxP95LatencyMs": 500,
+        "maxErrorRate": 0
+      }
+    }
+  ]
+}
