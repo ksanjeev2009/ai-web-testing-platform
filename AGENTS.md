@@ -13,6 +13,8 @@ Currently implemented:
 - **Agent 8 (`agents/bug-verification/`)** — AI Bug Verification & Quality Assurance Agent (multi-agent finding normalization, safe HTTP/browser/code reproduction, duplicate candidate detection, fix comparison, consequential-action & SSRF guards).
 - **Agent 9 (`agents/reporting/`)** — AI Reporting & Recommendations Agent (grounded executive, technical, severity-grouped, and historical reports, traceable recommendations, Markdown/JSON/escaped-HTML outputs).
 - **Agent 10 (`agents/orchestrator/`)** — Master Orchestrator Agent (central registry for Agents 1–9, strict workflow state machine, bounded concurrency/retries/timeouts, idempotency, cancellation, pluggable `InMemoryRunStore`).
+- **Agents 11–24** — Extended specialist testing agents (`accessibility`, `seo-metadata`, `link-checker`, `schema-contract`, `i18n-localization`, `dependency-audit`, `css-layout-audit`, `error-log-analyzer`, `dns-tls-audit`, `env-config-audit`, `rate-limit-check`, `webhook-verifier`, `db-migration-linter`, `release-readiness`).
+- **Agent 25 (`agents/unified-coordinator/`)** — Unified 25-Agent Platform Coordinator combining unmodified Agents 1–10 + Agents 11–24 under one single `SpecialistAgent` entrypoint.
 
 The REST API, Supabase persistence tables, durable background worker queue, and web dashboard UI are **not implemented yet**. Do not add fake stubs pretending they exist.
 

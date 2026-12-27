@@ -15,7 +15,9 @@ Modular multi-agent platform for authorized, deterministic web application testi
 | Agent 7 | **AI Source Code Analysis & Fix Suggestion Agent** (`agents/code-analysis/`) | Implemented, verified & pushed |
 | Agent 8 | **AI Bug Verification & Quality Assurance Agent** (`agents/bug-verification/`) | Implemented, verified & pushed |
 | Agent 9 | **AI Reporting & Recommendations Agent** (`agents/reporting/`) | Implemented, verified & pushed |
-| Agent 10 | **Master Orchestrator Agent** (`agents/orchestrator/`) | Implemented & verified |
+| Agent 10 | **Master Orchestrator Agent** (`agents/orchestrator/`) | Implemented, verified & pushed |
+| Agents 11–24 | **Extended Specialist Agents** (`accessibility`, `seo-metadata`, `link-checker`, `schema-contract`, `i18n-localization`, `dependency-audit`, `css-layout-audit`, `error-log-analyzer`, `dns-tls-audit`, `env-config-audit`, `rate-limit-check`, `webhook-verifier`, `db-migration-linter`, `release-readiness`) | Implemented & verified |
+| Agent 25 | **Unified 25-Agent Platform Coordinator** (`agents/unified-coordinator/`) | Implemented & verified (unifies Slots 1–25 without altering Agents 1–10) |
 | Platform UI / REST API / Supabase | Central web dashboard, persistent DB & worker queue | Not implemented yet |
 
 ## Quick Start
@@ -35,6 +37,7 @@ npm run agent:code -- --root . --authorized --config agents/code-analysis/exampl
 npm run agent:qa -- --config agents/bug-verification/examples/sample-bug-findings.json
 npm run agent:report -- --config agents/reporting/examples/sample-report-input.json --format md
 npm run agent:orchestrator -- --list-agents
+npm run agent:unified -- --list-agents
 ```
 
 See:

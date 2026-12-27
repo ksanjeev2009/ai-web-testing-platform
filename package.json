@@ -2,7 +2,7 @@
   "name": "ai-web-testing-platform",
   "version": "0.1.0",
   "private": true,
-  "description": "AI Web App Testing Platform — complete 10-agent suite (Browser, API, Upload/Media, Chatbot/Model Eval, Performance, Security & Privacy, Code Analysis, Bug Verification/QA, Reporting, Master Orchestrator).",
+  "description": "AI Web App Testing Platform — 25-agent suite (existing Agents 1–10 untouched + Agents 11–24 + Agent 25 Unified Coordinator).",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"
@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts agents/media-upload-testing/tests/upload-agent.test.ts agents/chatbot-eval/tests/chatbot-eval.test.ts agents/performance-testing/tests/performance-agent.test.ts agents/security-privacy/tests/security-privacy.test.ts agents/code-analysis/tests/code-analysis.test.ts agents/bug-verification/tests/bug-verification.test.ts agents/reporting/tests/reporting.test.ts agents/orchestrator/tests/orchestrator.test.ts",
+    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts agents/media-upload-testing/tests/upload-agent.test.ts agents/chatbot-eval/tests/chatbot-eval.test.ts agents/performance-testing/tests/performance-agent.test.ts agents/security-privacy/tests/security-privacy.test.ts agents/code-analysis/tests/code-analysis.test.ts agents/bug-verification/tests/bug-verification.test.ts agents/reporting/tests/reporting.test.ts agents/orchestrator/tests/orchestrator.test.ts agents/unified-coordinator/tests/unified-coordinator.test.ts",
     "test:unit": "node --import tsx --test agents/browser-testing/tests/agent.test.ts",
     "test:emails": "node --import tsx --test agents/browser-testing/tests/email-dataset.test.ts",
     "test:api": "node --import tsx --test agents/api-testing/tests/api-agent.test.ts",
@@ -22,6 +22,7 @@
     "test:qa": "node --import tsx --test agents/bug-verification/tests/bug-verification.test.ts",
     "test:report": "node --import tsx --test agents/reporting/tests/reporting.test.ts",
     "test:orchestrator": "node --import tsx --test agents/orchestrator/tests/orchestrator.test.ts",
+    "test:unified": "node --import tsx --test agents/unified-coordinator/tests/unified-coordinator.test.ts",
     "agent:browser": "tsx agents/browser-testing/src/cli.ts",
     "agent:browser:demo": "tsx agents/browser-testing/tests/run-demo.ts",
     "agent:api": "tsx agents/api-testing/src/cli.ts",
@@ -32,7 +33,8 @@
     "agent:code": "tsx agents/code-analysis/src/cli.ts",
     "agent:qa": "tsx agents/bug-verification/src/cli.ts",
     "agent:report": "tsx agents/reporting/src/cli.ts",
-    "agent:orchestrator": "tsx agents/orchestrator/src/cli.ts"
+    "agent:orchestrator": "tsx agents/orchestrator/src/cli.ts",
+    "agent:unified": "tsx agents/unified-coordinator/src/cli.ts"
   },
   "dependencies": {
     "playwright-core": "^1.56.1"

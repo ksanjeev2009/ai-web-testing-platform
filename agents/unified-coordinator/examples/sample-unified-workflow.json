@@ -1,0 +1,16 @@
+{
+  "projectId": "unified-25-agent-demo",
+  "authorization": {
+    "confirmed": true,
+    "scopeNote": "Authorized unified multi-agent test run"
+  },
+  "tasks": [],
+  "options": {
+    "runVerification": true,
+    "runReporting": true
+  },
+  "releaseGate": {
+    "enabled": true,
+    "versionLabel": "v1.0.0"
+  }
+}
