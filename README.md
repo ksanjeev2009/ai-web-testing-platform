@@ -10,8 +10,9 @@ Modular multi-agent platform for authorized, deterministic web application testi
 | Agent 2 | **AI API & Backend Testing Agent** (`agents/api-testing/`) | Implemented, verified & pushed |
 | Agent 3 | **AI File Upload & Media Testing Agent** (`agents/media-upload-testing/`) | Implemented, verified & pushed |
 | Agent 4 | **AI Chatbot & Model Evaluation Agent** (`agents/chatbot-eval/`) | Implemented, verified & pushed |
-| Agent 5 | **AI Performance Testing Agent** (`agents/performance-testing/`) | Implemented & verified |
-| Agents 6–10 | Specialist agents | Not implemented yet |
+| Agent 5 | **AI Performance Testing Agent** (`agents/performance-testing/`) | Implemented, verified & pushed |
+| Agent 6 | **AI Security & Privacy Testing Agent** (`agents/security-privacy/`) | Implemented & verified |
+| Agents 7–10 | Specialist agents | Not implemented yet |
 | Platform UI / API / Supabase / Orchestrator | Central dashboard & orchestration layer | Not implemented yet |
 
 ## Quick Start
@@ -26,6 +27,7 @@ npm run agent:api -- --url https://api.example.com --authorized --config agents/
 npm run agent:upload -- --url https://app.example.com --authorized --config agents/media-upload-testing/examples/sample-upload-suite.json
 npm run agent:chatbot -- --config agents/chatbot-eval/examples/sample-eval-dataset.json --url https://app.example.com --authorized
 npm run agent:perf -- --url https://example.com --authorized --config agents/performance-testing/examples/sample-perf-suite.json
+npm run agent:security -- --url https://example.com --authorized --config agents/security-privacy/examples/sample-security-suite.json
 ```
 
 See:
@@ -34,3 +36,4 @@ See:
 - [agents/media-upload-testing/README.md](./agents/media-upload-testing/README.md) — Agent 3 documentation
 - [agents/chatbot-eval/README.md](./agents/chatbot-eval/README.md) — Agent 4 documentation
 - [agents/performance-testing/README.md](./agents/performance-testing/README.md) — Agent 5 documentation
+- [agents/security-privacy/README.md](./agents/security-privacy/README.md) — Agent 6 documentation

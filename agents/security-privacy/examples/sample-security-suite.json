@@ -1,0 +1,45 @@
+{
+  "targetUrl": "https://example.com",
+  "serviceName": "example-authorized-app",
+  "authorization": {
+    "confirmed": true,
+    "scopeNote": "Passive header, cookie, CORS, and privacy audit of authorized target"
+  },
+  "paths": ["/"],
+  "accessControlChecks": [
+    {
+      "id": "admin-panel-gate",
+      "name": "Admin endpoint requires admin role",
+      "pathOrUrl": "/api/admin/settings",
+      "unauthenticatedExpectedStatus": [401, 403],
+      "authorizedAccount": {
+        "label": "admin-test",
+        "headerEnvRefs": { "Authorization": "TEST_ADMIN_AUTH_HEADER" }
+      },
+      "forbiddenAccount": {
+        "label": "standard-user-test",
+        "headerEnvRefs": { "Authorization": "TEST_USER_AUTH_HEADER" }
+      }
+    }
+  ],
+  "inputCanaryChecks": [
+    {
+      "id": "search-encoding",
+      "name": "Search query HTML escaping",
+      "pathOrUrl": "/search",
+      "queryParam": "q"
+    }
+  ],
+  "limits": {
+    "requestTimeoutMs": 10000,
+    "maxRequests": 25,
+    "maxRedirects": 5,
+    "maxBodyBytes": 524288,
+    "maxPaths": 5
+  },
+  "options": {
+    "checkCorsReflection": true,
+    "checkSensitiveConfigPaths": false,
+    "failOnSeverity": "medium"
+  }
+}
