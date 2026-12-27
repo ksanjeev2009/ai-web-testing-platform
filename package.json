@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts agents/media-upload-testing/tests/upload-agent.test.ts agents/chatbot-eval/tests/chatbot-eval.test.ts agents/performance-testing/tests/performance-agent.test.ts agents/security-privacy/tests/security-privacy.test.ts agents/code-analysis/tests/code-analysis.test.ts agents/bug-verification/tests/bug-verification.test.ts agents/reporting/tests/reporting.test.ts agents/orchestrator/tests/orchestrator.test.ts agents/unified-coordinator/tests/unified-coordinator.test.ts agents/unified-coordinator/tests/directive-agents.test.ts",
+    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts agents/media-upload-testing/tests/upload-agent.test.ts agents/chatbot-eval/tests/chatbot-eval.test.ts agents/performance-testing/tests/performance-agent.test.ts agents/security-privacy/tests/security-privacy.test.ts agents/code-analysis/tests/code-analysis.test.ts agents/bug-verification/tests/bug-verification.test.ts agents/reporting/tests/reporting.test.ts agents/orchestrator/tests/orchestrator.test.ts agents/unified-coordinator/tests/unified-coordinator.test.ts agents/unified-coordinator/tests/directive-agents.test.ts agents/live-site-scanner/tests/live-site-scanner.test.ts",
     "test:unit": "node --import tsx --test agents/browser-testing/tests/agent.test.ts",
     "test:emails": "node --import tsx --test agents/browser-testing/tests/email-dataset.test.ts",
     "test:api": "node --import tsx --test agents/api-testing/tests/api-agent.test.ts",
@@ -24,6 +24,7 @@
     "test:orchestrator": "node --import tsx --test agents/orchestrator/tests/orchestrator.test.ts",
     "test:unified": "node --import tsx --test agents/unified-coordinator/tests/unified-coordinator.test.ts",
     "test:directive": "node --import tsx --test agents/unified-coordinator/tests/directive-agents.test.ts",
+    "test:live-scan": "node --import tsx --test agents/live-site-scanner/tests/live-site-scanner.test.ts",
     "agent:browser": "tsx agents/browser-testing/src/cli.ts",
     "agent:browser:demo": "tsx agents/browser-testing/tests/run-demo.ts",
     "agent:api": "tsx agents/api-testing/src/cli.ts",
@@ -35,7 +36,8 @@
     "agent:qa": "tsx agents/bug-verification/src/cli.ts",
     "agent:report": "tsx agents/reporting/src/cli.ts",
     "agent:orchestrator": "tsx agents/orchestrator/src/cli.ts",
-    "agent:unified": "tsx agents/unified-coordinator/src/cli.ts"
+    "agent:unified": "tsx agents/unified-coordinator/src/cli.ts",
+    "scan:website": "tsx agents/live-site-scanner/src/cli.ts"
   },
   "dependencies": {
     "playwright-core": "^1.56.1"
