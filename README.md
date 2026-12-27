@@ -18,6 +18,7 @@ Modular multi-agent platform for authorized, deterministic web application testi
 | Agent 10 | **Master Orchestrator Agent** (`agents/orchestrator/`) | Implemented, verified & pushed |
 | Agents 11–24 | **Extended Specialist Agents** (`accessibility`, `seo-metadata`, `link-checker`, `schema-contract`, `i18n-localization`, `dependency-audit`, `css-layout-audit`, `error-log-analyzer`, `dns-tls-audit`, `env-config-audit`, `rate-limit-check`, `webhook-verifier`, `db-migration-linter`, `release-readiness`) | Implemented & verified |
 | Agent 25 | **Unified 25-Agent Platform Coordinator** (`agents/unified-coordinator/`) | Implemented & verified (unifies Slots 1–25 without altering Agents 1–10) |
+| Directive Agents 26–37 | `visual-regression`, `cicd-pr-testing`, `coverage-mutation`, `ai-security-eval`, `db-integrity`, `resilience-testing`, `mobile-device-testing`, `property-fuzz-testing`, `identity-auth-testing`, `realtime-ws-testing`, `notification-testing`, `observability-intelligence` | Implemented & connected via `createFullPlatformRegistry()` |
 | Platform UI / REST API / Supabase | Central web dashboard, persistent DB & worker queue | Not implemented yet |
 
 ## Quick Start

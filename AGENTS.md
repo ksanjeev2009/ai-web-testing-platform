@@ -15,6 +15,7 @@ Currently implemented:
 - **Agent 10 (`agents/orchestrator/`)** — Master Orchestrator Agent (central registry for Agents 1–9, strict workflow state machine, bounded concurrency/retries/timeouts, idempotency, cancellation, pluggable `InMemoryRunStore`).
 - **Agents 11–24** — Extended specialist testing agents (`accessibility`, `seo-metadata`, `link-checker`, `schema-contract`, `i18n-localization`, `dependency-audit`, `css-layout-audit`, `error-log-analyzer`, `dns-tls-audit`, `env-config-audit`, `rate-limit-check`, `webhook-verifier`, `db-migration-linter`, `release-readiness`).
 - **Agent 25 (`agents/unified-coordinator/`)** — Unified 25-Agent Platform Coordinator combining unmodified Agents 1–10 + Agents 11–24 under one single `SpecialistAgent` entrypoint.
+- **Directive Specialist Agents 26–37** — `visual-regression`, `cicd-pr-testing`, `coverage-mutation`, `ai-security-eval`, `db-integrity`, `resilience-testing`, `mobile-device-testing`, `property-fuzz-testing`, `identity-auth-testing`, `realtime-ws-testing`, `notification-testing`, `observability-intelligence` (all connected via `createFullPlatformRegistry()`).
 
 The REST API, Supabase persistence tables, durable background worker queue, and web dashboard UI are **not implemented yet**. Do not add fake stubs pretending they exist.
 
