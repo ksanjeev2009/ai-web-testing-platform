@@ -1,0 +1,48 @@
+name: CI — Agent 1 (Browser Testing)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Build & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BROWSER_CHANNEL: chrome
+      BROWSER_HEADLESS: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ensure Google Chrome is available
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            npx playwright-core install --with-deps chromium
+            echo "BROWSER_CHANNEL=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Run unit and email dataset tests
+        run: npm test

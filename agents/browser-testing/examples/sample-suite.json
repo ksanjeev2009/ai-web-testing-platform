@@ -1,0 +1,23 @@
+{
+  "testCases": [
+    {
+      "id": "home-smoke",
+      "name": "Homepage loads cleanly",
+      "description": "Checks HTTP 200-399, visible body, no console errors, and reachable same-origin links.",
+      "assertions": [
+        { "type": "httpStatus", "min": 200, "max": 399 },
+        { "type": "elementVisible", "selector": "body" },
+        { "type": "noConsoleErrors" },
+        { "type": "noBrokenLinks", "maxLinks": 10 }
+      ]
+    },
+    {
+      "id": "primary-heading",
+      "name": "Main heading is visible",
+      "description": "Verifies at least one visible heading exists on the landing page.",
+      "assertions": [
+        { "type": "elementVisible", "selector": "h1" }
+      ]
+    }
+  ]
+}

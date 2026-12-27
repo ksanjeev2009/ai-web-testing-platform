@@ -1,0 +1,86 @@
+[
+  {
+    "id": "email-valid-standard",
+    "label": "Standard valid email",
+    "email": "alice@example.com",
+    "expectedState": "valid",
+    "expectedText": "Accepted: alice@example.com"
+  },
+  {
+    "id": "email-valid-plus-tag",
+    "label": "Plus-addressed valid email",
+    "email": "qa.tester+agent1@example.org",
+    "expectedState": "valid",
+    "expectedText": "Accepted: qa.tester+agent1@example.org"
+  },
+  {
+    "id": "email-valid-subdomain",
+    "label": "Valid subdomain email",
+    "email": "ops@mail.staging.example.net",
+    "expectedState": "valid",
+    "expectedText": "Accepted: ops@mail.staging.example.net"
+  },
+  {
+    "id": "email-valid-uppercase-normalized",
+    "label": "Uppercase email normalized to lowercase",
+    "email": "USER.ONE@EXAMPLE.COM",
+    "expectedState": "valid",
+    "expectedText": "Accepted: user.one@example.com"
+  },
+  {
+    "id": "email-valid-trimmed",
+    "label": "Leading/trailing whitespace trimmed",
+    "email": "  bob@example.com  ",
+    "expectedState": "valid",
+    "expectedText": "Accepted: bob@example.com"
+  },
+  {
+    "id": "email-invalid-empty",
+    "label": "Empty email rejected",
+    "email": "",
+    "expectedState": "invalid",
+    "expectedText": "Email is required"
+  },
+  {
+    "id": "email-invalid-missing-at",
+    "label": "Missing @ symbol rejected",
+    "email": "alice.example.com",
+    "expectedState": "invalid",
+    "expectedText": "Please enter a valid email address"
+  },
+  {
+    "id": "email-invalid-double-dot",
+    "label": "Consecutive dots rejected",
+    "email": "alice..smith@example.com",
+    "expectedState": "invalid",
+    "expectedText": "Please enter a valid email address"
+  },
+  {
+    "id": "email-invalid-missing-tld",
+    "label": "Missing TLD rejected",
+    "email": "alice@localhost",
+    "expectedState": "invalid",
+    "expectedText": "Please enter a valid email address"
+  },
+  {
+    "id": "email-invalid-internal-space",
+    "label": "Internal whitespace rejected",
+    "email": "alice smith@example.com",
+    "expectedState": "invalid",
+    "expectedText": "Please enter a valid email address"
+  },
+  {
+    "id": "email-invalid-too-long",
+    "label": "Oversized email (>254 chars) rejected",
+    "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com",
+    "expectedState": "invalid",
+    "expectedText": "Please enter a valid email address"
+  },
+  {
+    "id": "email-invalid-xss-payload",
+    "label": "Script/HTML payload safely rejected without execution",
+    "email": "<script>alert(1)</script>@example.com",
+    "expectedState": "invalid",
+    "expectedText": "Please enter a valid email address"
+  }
+]

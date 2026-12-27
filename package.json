@@ -1,0 +1,27 @@
+{
+  "name": "ai-web-testing-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Web App Testing Platform — currently includes Agent 1 (AI Browser Testing Agent).",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts",
+    "test:unit": "node --import tsx --test agents/browser-testing/tests/agent.test.ts",
+    "test:emails": "node --import tsx --test agents/browser-testing/tests/email-dataset.test.ts",
+    "agent:browser": "tsx agents/browser-testing/src/cli.ts",
+    "agent:browser:demo": "tsx agents/browser-testing/tests/run-demo.ts"
+  },
+  "dependencies": {
+    "playwright-core": "^1.56.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

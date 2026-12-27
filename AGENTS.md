@@ -1,0 +1,24 @@
+# AGENTS.md — AI Web App Testing Platform
+
+## Repository Scope
+This repository is an incremental monorepo for a 10-agent AI Web App Testing Platform.
+Currently implemented:
+- **Agent 1 (`agents/browser-testing/`)** — AI Browser Testing Agent (Playwright-based, deterministic test execution, optional read-only AI failure explanations).
+
+Agents 2–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
+
+## Engineering Rules
+- Use strict TypeScript (`npm run typecheck`) and Node ESM (`"type": "module"`, `.js` extensions on relative imports).
+- Keep browser execution deterministic. AI analysis is advisory only and must never override `PASS` / `FAIL` / `ERROR` outcomes.
+- Enforce URL validation, target authorization, redirect validation, request limits, and timeouts on every navigation and sub-resource request.
+- Never log, commit, or embed secrets, cookies, tokens, or generated screenshots/reports.
+- Always clean up Playwright pages, contexts, and browser processes in `finally` blocks.
+- Keep new dependencies minimal, free/open-source, and justified before adding.
+- Do not push, deploy, or alter external services without explicit user approval.
+
+## Common Commands
+- Typecheck: `npm run typecheck`
+- Build: `npm run build`
+- Run Agent 1 automated tests: `npm test`
+- Run local demo fixture: `npm run agent:browser:demo`
+- Run CLI: `npm run agent:browser -- --url https://example.com --authorized`
