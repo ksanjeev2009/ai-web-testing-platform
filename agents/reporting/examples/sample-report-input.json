@@ -1,0 +1,16 @@
+{
+  "projectId": "demo-project",
+  "testRunId": "run-001",
+  "agentRuns": [
+    {
+      "agentId": "agent-01-browser-testing",
+      "agentName": "AI Browser Testing Agent",
+      "slot": 1,
+      "status": "PASS",
+      "totalChecks": 4,
+      "passedChecks": 4,
+      "failedChecks": 0
+    }
+  ],
+  "findings": []
+}
