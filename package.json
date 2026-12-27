@@ -2,7 +2,7 @@
   "name": "ai-web-testing-platform",
   "version": "0.1.0",
   "private": true,
-  "description": "AI Web App Testing Platform — includes Agent 1 (Browser Testing) and Agent 2 (API & Backend Testing).",
+  "description": "AI Web App Testing Platform — includes Agent 1 (Browser Testing), Agent 2 (API & Backend Testing), and Agent 3 (File Upload & Media Testing).",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"
@@ -10,13 +10,15 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts",
+    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts agents/media-upload-testing/tests/upload-agent.test.ts",
     "test:unit": "node --import tsx --test agents/browser-testing/tests/agent.test.ts",
     "test:emails": "node --import tsx --test agents/browser-testing/tests/email-dataset.test.ts",
     "test:api": "node --import tsx --test agents/api-testing/tests/api-agent.test.ts",
+    "test:upload": "node --import tsx --test agents/media-upload-testing/tests/upload-agent.test.ts",
     "agent:browser": "tsx agents/browser-testing/src/cli.ts",
     "agent:browser:demo": "tsx agents/browser-testing/tests/run-demo.ts",
-    "agent:api": "tsx agents/api-testing/src/cli.ts"
+    "agent:api": "tsx agents/api-testing/src/cli.ts",
+    "agent:upload": "tsx agents/media-upload-testing/src/cli.ts"
   },
   "dependencies": {
     "playwright-core": "^1.56.1"
