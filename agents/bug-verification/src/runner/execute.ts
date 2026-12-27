@@ -155,41 +155,50 @@ export async function runBugVerification(
 
   const duplicateMap = detectDuplicateCandidates(normalized);
   const priorById = new Map((input.options?.priorResults ?? []).map((r) => [r.findingId, r]));
-  const results: BugVerificationItemResult[] = [...invalidResults];
+  const verifiedItems: BugVerificationItemResult[] = new Array(normalized.length);
+  const concurrency = Math.min(3, Math.max(1, normalized.length));
+  let cursor = 0;
 
-  for (const finding of normalized) {
-    const item = await verifySingleFinding({
-      finding,
-      authorization: input.authorization,
-      limits,
-      allowLoopbackForLocalTesting: Boolean(input.options?.allowLoopbackForLocalTesting),
-      skipDnsLookup: Boolean(input.options?.skipDnsLookup),
-      allowStateChangingMethods: Boolean(input.options?.allowStateChangingMethods),
-      priorResult: priorById.get(finding.id),
-    });
+  const verifyWorker = async (): Promise<void> => {
+    while (cursor < normalized.length) {
+      const idx = cursor++;
+      const finding = normalized[idx]!;
+      const item = await verifySingleFinding({
+        finding,
+        authorization: input.authorization,
+        limits,
+        allowLoopbackForLocalTesting: Boolean(input.options?.allowLoopbackForLocalTesting),
+        skipDnsLookup: Boolean(input.options?.skipDnsLookup),
+        allowStateChangingMethods: Boolean(input.options?.allowStateChangingMethods),
+        priorResult: priorById.get(finding.id),
+      });
 
-    const dupes = duplicateMap.get(finding.id) ?? [];
-    item.duplicateCandidates = dupes;
+      const dupes = duplicateMap.get(finding.id) ?? [];
+      item.duplicateCandidates = dupes;
 
-    // Never overwrite reproduced/not_reproduced with duplicate_candidate; only mark pending ones
-    if (item.status === "pending" && dupes.length > 0) {
-      item.status = "duplicate_candidate";
-      item.summary = `Pending verification; potential duplicate of ${dupes.map((d) => d.findingId).join(", ")}.`;
-    }
-
-    if (input.options?.allowExternalAi === true && input.advisor) {
-      try {
-        const hypothesis = await input.advisor.interpret(Object.freeze({ ...item }));
-        if (typeof hypothesis === "string" && hypothesis.trim()) {
-          item.aiHypothesis = sanitizeText(hypothesis, 300);
-        }
-      } catch {
-        // Optional AI failure must never crash deterministic QA verification.
+      // Never overwrite reproduced/not_reproduced with duplicate_candidate; only mark pending ones
+      if (item.status === "pending" && dupes.length > 0) {
+        item.status = "duplicate_candidate";
+        item.summary = `Pending verification; potential duplicate of ${dupes.map((d) => d.findingId).join(", ")}.`;
       }
-    }
 
-    results.push(item);
-  }
+      if (input.options?.allowExternalAi === true && input.advisor) {
+        try {
+          const hypothesis = await input.advisor.interpret(Object.freeze({ ...item }));
+          if (typeof hypothesis === "string" && hypothesis.trim()) {
+            item.aiHypothesis = sanitizeText(hypothesis, 300);
+          }
+        } catch {
+          // Optional AI failure must never crash deterministic QA verification.
+        }
+      }
+
+      verifiedItems[idx] = item;
+    }
+  };
+
+  await Promise.all(Array.from({ length: concurrency }, () => verifyWorker()));
+  const results: BugVerificationItemResult[] = [...invalidResults, ...verifiedItems];
 
   const countsByStatus = emptyCounts();
   for (const r of results) {

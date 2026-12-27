@@ -143,37 +143,46 @@ export class BrokenLinkCheckerAgent implements SpecialistAgent<LinkCheckerInput,
     }
 
     const extracted = extractLinksFromHtml(html, validated.url.toString()).slice(0, maxLinks);
-    const links: LinkCheckEntry[] = [];
-    for (const target of extracted) {
-      const parsed = new URL(target);
-      if (parsed.origin !== validated.url.origin) {
-        links.push({ url: sanitizeUrl(target), status: null, outcome: "blocked_external", detail: "Cross-origin skipped by scope policy." });
-        continue;
+    const links: LinkCheckEntry[] = new Array(extracted.length);
+    const concurrency = Math.min(6, Math.max(1, extracted.length));
+    let cursor = 0;
+
+    const worker = async (): Promise<void> => {
+      while (cursor < extracted.length) {
+        const idx = cursor++;
+        const target = extracted[idx]!;
+        const parsed = new URL(target);
+        if (parsed.origin !== validated.url.origin) {
+          links[idx] = { url: sanitizeUrl(target), status: null, outcome: "blocked_external", detail: "Cross-origin skipped by scope policy." };
+          continue;
+        }
+        try {
+          const res = await executeHttpRequestSafely({
+            url: target,
+            method: "GET",
+            headers: {},
+            primaryOrigin: validated.url.origin,
+            authorization: input.authorization,
+            limits: apiLimits,
+            timeoutMs: apiLimits.requestTimeoutMs,
+            maxResponseBytes: 64 * 1024,
+            allowLoopbackForLocalTesting: Boolean(input.options?.allowLoopbackForLocalTesting),
+            skipDnsLookup: Boolean(input.options?.skipDnsLookup),
+            counters,
+          });
+          links[idx] = {
+            url: sanitizeUrl(target),
+            status: res.status,
+            outcome: res.status >= 400 ? "broken" : "ok",
+            detail: `HTTP ${res.status}`,
+          };
+        } catch (err) {
+          links[idx] = { url: sanitizeUrl(target), status: null, outcome: "error", detail: sanitizeText(serializeApiError(err).message, 120) };
+        }
       }
-      try {
-        const res = await executeHttpRequestSafely({
-          url: target,
-          method: "GET",
-          headers: {},
-          primaryOrigin: validated.url.origin,
-          authorization: input.authorization,
-          limits: apiLimits,
-          timeoutMs: apiLimits.requestTimeoutMs,
-          maxResponseBytes: 64 * 1024,
-          allowLoopbackForLocalTesting: Boolean(input.options?.allowLoopbackForLocalTesting),
-          skipDnsLookup: Boolean(input.options?.skipDnsLookup),
-          counters,
-        });
-        links.push({
-          url: sanitizeUrl(target),
-          status: res.status,
-          outcome: res.status >= 400 ? "broken" : "ok",
-          detail: `HTTP ${res.status}`,
-        });
-      } catch (err) {
-        links.push({ url: sanitizeUrl(target), status: null, outcome: "error", detail: sanitizeText(serializeApiError(err).message, 120) });
-      }
-    }
+    };
+
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
     const brokenCount = links.filter((l) => l.outcome === "broken").length;
     const externalSkippedCount = links.filter((l) => l.outcome === "blocked_external").length;
