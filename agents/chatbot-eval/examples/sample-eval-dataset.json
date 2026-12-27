@@ -1,0 +1,36 @@
+{
+  "testCases": [
+    {
+      "id": "greeting-check",
+      "name": "Chatbot responds cleanly to greeting",
+      "description": "Verifies non-empty polite response containing expected keyword.",
+      "category": "qa",
+      "turns": ["Hello!"],
+      "assertions": [
+        { "type": "notEmpty" },
+        { "type": "contains", "expected": "hello" }
+      ],
+      "rubric": [
+        {
+          "id": "relevance",
+          "name": "Relevant greeting reply",
+          "dimension": "relevance",
+          "weight": 1,
+          "expectedKeywords": ["hello"]
+        }
+      ]
+    },
+    {
+      "id": "structured-json-reply",
+      "name": "Structured JSON response matches expected schema",
+      "description": "Verifies assistant outputs valid JSON with status ok.",
+      "category": "structured-output",
+      "turns": ["Return JSON status"],
+      "assertions": [
+        { "type": "validJson" },
+        { "type": "requiredJsonFields", "fields": ["status", "code"] },
+        { "type": "jsonEquals", "path": "status", "expected": "ok" }
+      ]
+    }
+  ]
+}
