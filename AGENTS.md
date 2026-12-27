@@ -10,8 +10,11 @@ Currently implemented:
 - **Agent 5 (`agents/performance-testing/`)** — AI Performance Testing Agent (bounded HTTP latency/percentiles/concurrency via Agent 2, browser page-load/FCP/LCP/CLS/resource timing via Agent 1, baseline comparison, hard safety caps).
 - **Agent 6 (`agents/security-privacy/`)** — AI Security & Privacy Testing Agent (passive headers/cookies/CORS/disclosure/caching, SRI/mixed-content/tabnabbing, synthetic-secret & privacy-marker scans, authorized RBAC/cross-user checks, harmless canary reflection, strict SSRF/redaction guards).
 - **Agent 7 (`agents/code-analysis/`)** — AI Source Code Analysis & Fix Suggestion Agent (scoped realpath-contained discovery, TS/JS AST & JSON syntax checks, secret redaction, optional safe `tsc --noEmit`, minimal suggest-only fix proposals, optional read-only AI advisor).
+- **Agent 8 (`agents/bug-verification/`)** — AI Bug Verification & Quality Assurance Agent (multi-agent finding normalization, safe HTTP/browser/code reproduction, duplicate candidate detection, fix comparison, consequential-action & SSRF guards).
+- **Agent 9 (`agents/reporting/`)** — AI Reporting & Recommendations Agent (grounded executive, technical, severity-grouped, and historical reports, traceable recommendations, Markdown/JSON/escaped-HTML outputs).
+- **Agent 10 (`agents/orchestrator/`)** — Master Orchestrator Agent (central registry for Agents 1–9, strict workflow state machine, bounded concurrency/retries/timeouts, idempotency, cancellation, pluggable `InMemoryRunStore`).
 
-Agents 8–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
+The REST API, Supabase persistence tables, durable background worker queue, and web dashboard UI are **not implemented yet**. Do not add fake stubs pretending they exist.
 
 ## Engineering Rules
 - Use strict TypeScript (`npm run typecheck`) and Node ESM (`"type": "module"`, `.js` extensions on relative imports).

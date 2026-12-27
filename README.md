@@ -12,9 +12,11 @@ Modular multi-agent platform for authorized, deterministic web application testi
 | Agent 4 | **AI Chatbot & Model Evaluation Agent** (`agents/chatbot-eval/`) | Implemented, verified & pushed |
 | Agent 5 | **AI Performance Testing Agent** (`agents/performance-testing/`) | Implemented, verified & pushed |
 | Agent 6 | **AI Security & Privacy Testing Agent** (`agents/security-privacy/`) | Implemented, verified & pushed |
-| Agent 7 | **AI Source Code Analysis & Fix Suggestion Agent** (`agents/code-analysis/`) | Implemented & verified |
-| Agents 8–10 | Specialist agents | Not implemented yet |
-| Platform UI / API / Supabase / Orchestrator | Central dashboard & orchestration layer | Not implemented yet |
+| Agent 7 | **AI Source Code Analysis & Fix Suggestion Agent** (`agents/code-analysis/`) | Implemented, verified & pushed |
+| Agent 8 | **AI Bug Verification & Quality Assurance Agent** (`agents/bug-verification/`) | Implemented, verified & pushed |
+| Agent 9 | **AI Reporting & Recommendations Agent** (`agents/reporting/`) | Implemented, verified & pushed |
+| Agent 10 | **Master Orchestrator Agent** (`agents/orchestrator/`) | Implemented & verified |
+| Platform UI / REST API / Supabase | Central web dashboard, persistent DB & worker queue | Not implemented yet |
 
 ## Quick Start
 
@@ -30,6 +32,9 @@ npm run agent:chatbot -- --config agents/chatbot-eval/examples/sample-eval-datas
 npm run agent:perf -- --url https://example.com --authorized --config agents/performance-testing/examples/sample-perf-suite.json
 npm run agent:security -- --url https://example.com --authorized --config agents/security-privacy/examples/sample-security-suite.json
 npm run agent:code -- --root . --authorized --config agents/code-analysis/examples/sample-analysis-config.json
+npm run agent:qa -- --config agents/bug-verification/examples/sample-bug-findings.json
+npm run agent:report -- --config agents/reporting/examples/sample-report-input.json --format md
+npm run agent:orchestrator -- --list-agents
 ```
 
 See:
@@ -40,3 +45,6 @@ See:
 - [agents/performance-testing/README.md](./agents/performance-testing/README.md) — Agent 5 documentation
 - [agents/security-privacy/README.md](./agents/security-privacy/README.md) — Agent 6 documentation
 - [agents/code-analysis/README.md](./agents/code-analysis/README.md) — Agent 7 documentation
+- [agents/bug-verification/README.md](./agents/bug-verification/README.md) — Agent 8 documentation
+- [agents/reporting/README.md](./agents/reporting/README.md) — Agent 9 documentation
+- [agents/orchestrator/README.md](./agents/orchestrator/README.md) — Agent 10 documentation

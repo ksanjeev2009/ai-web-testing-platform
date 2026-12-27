@@ -1,0 +1,12 @@
+{
+  "projectId": "demo-platform-run",
+  "authorization": {
+    "confirmed": true,
+    "scopeNote": "Authorized orchestrated workflow"
+  },
+  "tasks": [],
+  "options": {
+    "runVerification": true,
+    "runReporting": true
+  }
+}
