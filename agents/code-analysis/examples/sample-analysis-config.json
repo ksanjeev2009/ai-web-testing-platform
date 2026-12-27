@@ -1,0 +1,24 @@
+{
+  "rootDir": ".",
+  "projectName": "authorized-sample-project",
+  "authorization": {
+    "confirmed": true,
+    "scopeNote": "Suggest-only static source analysis of local repository"
+  },
+  "limits": {
+    "maxFiles": 250,
+    "maxFileBytes": 524288,
+    "maxTotalBytes": 8388608,
+    "maxFindings": 200,
+    "maxFunctionLines": 80,
+    "maxFileLines": 500,
+    "maxNestingDepth": 4
+  },
+  "options": {
+    "failOnSeverity": "medium",
+    "respectGitignore": true,
+    "runTscDiagnostics": false,
+    "includeTodoMarkers": true,
+    "allowExternalAi": false
+  }
+}

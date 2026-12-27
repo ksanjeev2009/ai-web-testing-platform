@@ -9,8 +9,9 @@ Currently implemented:
 - **Agent 4 (`agents/chatbot-eval/`)** — AI Chatbot & Model Evaluation Agent (multi-turn conversations, deterministic assertions/rubrics, repeatability, synthetic-secret guards, evidence-backed model comparison).
 - **Agent 5 (`agents/performance-testing/`)** — AI Performance Testing Agent (bounded HTTP latency/percentiles/concurrency via Agent 2, browser page-load/FCP/LCP/CLS/resource timing via Agent 1, baseline comparison, hard safety caps).
 - **Agent 6 (`agents/security-privacy/`)** — AI Security & Privacy Testing Agent (passive headers/cookies/CORS/disclosure/caching, SRI/mixed-content/tabnabbing, synthetic-secret & privacy-marker scans, authorized RBAC/cross-user checks, harmless canary reflection, strict SSRF/redaction guards).
+- **Agent 7 (`agents/code-analysis/`)** — AI Source Code Analysis & Fix Suggestion Agent (scoped realpath-contained discovery, TS/JS AST & JSON syntax checks, secret redaction, optional safe `tsc --noEmit`, minimal suggest-only fix proposals, optional read-only AI advisor).
 
-Agents 7–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
+Agents 8–10, the master orchestrator, REST API, Supabase persistence, and web dashboard are **not implemented yet**. Do not add fake stubs pretending they exist.
 
 ## Engineering Rules
 - Use strict TypeScript (`npm run typecheck`) and Node ESM (`"type": "module"`, `.js` extensions on relative imports).
