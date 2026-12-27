@@ -52,7 +52,7 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
   [/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED_AWS_KEY]"],
   // Inline key=value / key: value secrets
   [
-    /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|auth[_-]?token)\b(\s*[:=]\s*["']?)([^\s"',;&}]+)/gi,
+    /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|auth[_-]?token|token)\b(\s*[:=]\s*["']?)([^\s"',;&}]+)/gi,
     "$1$2[REDACTED]",
   ],
 ];

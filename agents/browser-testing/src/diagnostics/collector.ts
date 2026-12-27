@@ -24,12 +24,20 @@ export function serializeAgentError(
   maxLength = 500
 ): SerializedAgentError {
   if (err instanceof BrowserAgentError) {
+    const sanitizedDetails = err.details
+      ? Object.fromEntries(
+          Object.entries(err.details).map(([key, value]) => [
+            key,
+            typeof value === "string" ? sanitizeText(value, maxLength) : value,
+          ])
+        )
+      : undefined;
     return {
       code: err.code,
       message: sanitizeText(err.message, maxLength),
       retryable: err.retryable,
       stack: err.stack ? sanitizeText(err.stack, 1500) : undefined,
-      details: err.details,
+      details: sanitizedDetails,
     };
   }
 

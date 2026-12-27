@@ -67,9 +67,16 @@ async function checkSingleLinkSafely(
       failOnStatusCode: false,
     });
 
-    const status = response.status();
+    let status: number;
+    let location: string | undefined;
+    try {
+      status = response.status();
+      location = response.headers()["location"];
+    } finally {
+      await response.dispose().catch(() => undefined);
+    }
+
     if (status >= 300 && status < 400) {
-      const location = response.headers()["location"];
       if (!location) {
         return { ok: false, status, reason: `HTTP ${status} redirect without Location header` };
       }

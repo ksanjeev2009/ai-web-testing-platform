@@ -157,10 +157,11 @@ export async function createGuardedContext(params: {
   const handleRoute = async (route: Route): Promise<void> => {
     const request = route.request();
     const requestUrl = request.url();
-    const isNavigation = request.isNavigationRequest() && request.frame() === page.mainFrame();
+    const isNavigation = request.isNavigationRequest();
+    const isMainFrameNav = isNavigation && request.frame() === page.mainFrame();
 
     // Allow harmless inline data/blob sub-resources (e.g., SVG favicons/data URLs) — never main-frame navigations.
-    if (!isNavigation && (requestUrl.startsWith("data:") || requestUrl.startsWith("blob:"))) {
+    if (!isMainFrameNav && (requestUrl.startsWith("data:") || requestUrl.startsWith("blob:"))) {
       await route.continue();
       return;
     }
@@ -175,7 +176,7 @@ export async function createGuardedContext(params: {
           "REDIRECT_BLOCKED",
           `Redirect limit exceeded (max ${limits.maxRedirects}).`
         );
-        if (isNavigation && !blockedNavigationError) {
+        if (isMainFrameNav && !blockedNavigationError) {
           blockedNavigationError = limitErr;
         }
         diagnostics.recordNetworkIssue({
@@ -197,7 +198,7 @@ export async function createGuardedContext(params: {
         "REQUEST_LIMIT_EXCEEDED",
         `Request limit exceeded for test "${testId}" (max ${limits.maxRequestsPerTest}).`
       );
-      if (isNavigation && !blockedNavigationError) {
+      if (isMainFrameNav && !blockedNavigationError) {
         blockedNavigationError = limitErr;
       }
       diagnostics.recordNetworkIssue({
@@ -236,7 +237,7 @@ export async function createGuardedContext(params: {
           : new BrowserAgentError("TARGET_BLOCKED", "Request blocked by target safety policy.", {
               cause: err,
             });
-      if (isNavigation && !blockedNavigationError) {
+      if (isMainFrameNav && !blockedNavigationError) {
         blockedNavigationError = safeErr;
       }
       diagnostics.recordNetworkIssue({
@@ -252,8 +253,8 @@ export async function createGuardedContext(params: {
 
     diagnostics.requestsSent += 1;
 
-    // For main-frame navigation requests, fetch without auto-following redirects so every
-    // server-side 3xx Location hop is validated BEFORE Chromium ever contacts the target.
+    // For navigation requests (main frame and iframes), fetch without auto-following redirects
+    // so every server-side 3xx Location hop is validated BEFORE Chromium contacts the target.
     if (isNavigation) {
       try {
         const fetched = await route.fetch({
@@ -276,7 +277,7 @@ export async function createGuardedContext(params: {
                 "REDIRECT_BLOCKED",
                 `Redirect limit exceeded (max ${limits.maxRedirects}).`
               );
-              if (!blockedNavigationError) {
+              if (isMainFrameNav && !blockedNavigationError) {
                 blockedNavigationError = limitErr;
               }
               diagnostics.recordNetworkIssue({
@@ -317,7 +318,7 @@ export async function createGuardedContext(params: {
                       "Redirect target blocked by target safety policy.",
                       { cause: err }
                     );
-              if (!blockedNavigationError) {
+              if (isMainFrameNav && !blockedNavigationError) {
                 blockedNavigationError = safeErr;
               }
               diagnostics.recordNetworkIssue({
@@ -342,7 +343,7 @@ export async function createGuardedContext(params: {
                 "REQUEST_LIMIT_EXCEEDED",
                 `Request limit exceeded for test "${testId}" (max ${limits.maxRequestsPerTest}).`
               );
-              if (!blockedNavigationError) {
+              if (isMainFrameNav && !blockedNavigationError) {
                 blockedNavigationError = limitErr;
               }
               await route.abort("blockedbyclient");
@@ -355,9 +356,13 @@ export async function createGuardedContext(params: {
               timeout: limits.navigationTimeoutMs,
               failOnStatusCode: false,
             });
-            hopStatus = hopResponse.status();
-            hopLocation = hopResponse.headers()["location"];
-            hopBaseUrl = resolvedNext;
+            try {
+              hopStatus = hopResponse.status();
+              hopLocation = hopResponse.headers()["location"];
+              hopBaseUrl = resolvedNext;
+            } finally {
+              await hopResponse.dispose().catch(() => undefined);
+            }
           }
           redirectCount = hopCount;
         }

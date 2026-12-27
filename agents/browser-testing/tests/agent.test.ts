@@ -489,11 +489,12 @@ test("Optional AI analyzer is strictly advisory and failures never crash or over
 
 test("Secret redaction strips tokens, API keys, JWTs, cookies, and sensitive query params", () => {
   const sample =
-    "Bearer abc123SECRET api_key=sk_test_1234567890abcdef123456 Cookie: sid=xyz " +
+    "Bearer abc123SECRET token=inlineTok987 api_key=sk_test_1234567890abcdef123456 Cookie: sid=xyz " +
     "AIzaSyDummyKeyValue12345678901234567890 ghp_1234567890abcdefghij123456 " +
     "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
   const redacted = redactSecrets(sample);
   assert.ok(!redacted.includes("abc123SECRET"));
+  assert.ok(!redacted.includes("inlineTok987"));
   assert.ok(!redacted.includes("sk_test_1234567890abcdef123456"));
   assert.ok(!redacted.includes("sid=xyz"));
   assert.ok(!redacted.includes("AIzaSyDummyKeyValue12345678901234567890"));

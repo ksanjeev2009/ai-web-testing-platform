@@ -114,8 +114,14 @@ async function main(): Promise<void> {
   let testCases: TestCaseDefinition[] | undefined;
   if (args.configPath) {
     const raw = await fs.readFile(path.resolve(args.configPath), "utf8");
-    const parsed = JSON.parse(raw) as { testCases?: TestCaseDefinition[] } | TestCaseDefinition[];
-    testCases = Array.isArray(parsed) ? parsed : parsed.testCases;
+    const parsed = JSON.parse(raw) as { testCases?: unknown } | unknown[];
+    const candidate = Array.isArray(parsed) ? parsed : parsed?.testCases;
+    if (!Array.isArray(candidate) || candidate.length === 0) {
+      throw new Error(
+        `Config file "${args.configPath}" must be a non-empty testCases array or an object with a non-empty "testCases" array.`
+      );
+    }
+    testCases = candidate as TestCaseDefinition[];
   }
 
   const agent = new BrowserTestingAgent();
