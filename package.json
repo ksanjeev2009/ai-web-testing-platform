@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts agents/media-upload-testing/tests/upload-agent.test.ts agents/chatbot-eval/tests/chatbot-eval.test.ts agents/performance-testing/tests/performance-agent.test.ts agents/security-privacy/tests/security-privacy.test.ts agents/code-analysis/tests/code-analysis.test.ts",
+    "test": "node --import tsx --test agents/browser-testing/tests/agent.test.ts agents/browser-testing/tests/email-dataset.test.ts agents/api-testing/tests/api-agent.test.ts agents/media-upload-testing/tests/upload-agent.test.ts agents/chatbot-eval/tests/chatbot-eval.test.ts agents/performance-testing/tests/performance-agent.test.ts agents/security-privacy/tests/security-privacy.test.ts agents/code-analysis/tests/code-analysis.test.ts agents/bug-verification/tests/bug-verification.test.ts",
     "test:unit": "node --import tsx --test agents/browser-testing/tests/agent.test.ts",
     "test:emails": "node --import tsx --test agents/browser-testing/tests/email-dataset.test.ts",
     "test:api": "node --import tsx --test agents/api-testing/tests/api-agent.test.ts",
@@ -19,6 +19,7 @@
     "test:perf": "node --import tsx --test agents/performance-testing/tests/performance-agent.test.ts",
     "test:security": "node --import tsx --test agents/security-privacy/tests/security-privacy.test.ts",
     "test:code": "node --import tsx --test agents/code-analysis/tests/code-analysis.test.ts",
+    "test:qa": "node --import tsx --test agents/bug-verification/tests/bug-verification.test.ts",
     "agent:browser": "tsx agents/browser-testing/src/cli.ts",
     "agent:browser:demo": "tsx agents/browser-testing/tests/run-demo.ts",
     "agent:api": "tsx agents/api-testing/src/cli.ts",
@@ -26,7 +27,8 @@
     "agent:chatbot": "tsx agents/chatbot-eval/src/cli.ts",
     "agent:perf": "tsx agents/performance-testing/src/cli.ts",
     "agent:security": "tsx agents/security-privacy/src/cli.ts",
-    "agent:code": "tsx agents/code-analysis/src/cli.ts"
+    "agent:code": "tsx agents/code-analysis/src/cli.ts",
+    "agent:qa": "tsx agents/bug-verification/src/cli.ts"
   },
   "dependencies": {
     "playwright-core": "^1.56.1"

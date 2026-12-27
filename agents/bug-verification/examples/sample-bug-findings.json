@@ -1,0 +1,27 @@
+{
+  "projectId": "demo-project",
+  "authorization": {
+    "confirmed": true,
+    "scopeNote": "Authorized bug verification suite"
+  },
+  "findings": [
+    {
+      "id": "bug-001",
+      "sourceAgent": "agent-02-api-testing",
+      "title": "Health endpoint returns 500 instead of 200",
+      "severity": "high",
+      "target": "https://example.com/health",
+      "expected": "HTTP 200",
+      "actual": "HTTP 500",
+      "httpSpec": {
+        "url": "https://example.com/health",
+        "method": "GET",
+        "expectedStatus": [200]
+      }
+    }
+  ],
+  "limits": {
+    "reproAttempts": 2,
+    "requestTimeoutMs": 10000
+  }
+}
