@@ -41,6 +41,8 @@ jobs:
             npx playwright-core install --with-deps chromium
             echo "BROWSER_CHANNEL=" >> "$GITHUB_ENV"
           fi
+      - run: npm run validate:registry
+      - run: npm run validate:migrations
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
@@ -51,7 +53,11 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'staging' }}
     steps:
-      - name: Run post-deploy health smoke check (when URL supplied)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run post-deploy smoke check (when URL supplied)
         env:
           SMOKE_URL: ${{ inputs.smoke_url }}
         run: |
@@ -59,7 +65,7 @@ jobs:
             echo "No smoke_url supplied; skipping remote HTTP probe. Configure hosting deploy secrets (e.g. VERCEL_TOKEN/DEPLOY_HOOK_URL) to enable automated promotion."
             exit 0
           fi
-          curl -fsSL --max-time 15 "${SMOKE_URL%/}/api/health" | tee health.json
+          node scripts/smoke-test.mjs "$SMOKE_URL"
           echo "Post-deploy smoke check passed for ${SMOKE_URL}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record release metadata

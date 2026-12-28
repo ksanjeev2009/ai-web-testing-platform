@@ -42,13 +42,19 @@ jobs:
       - name: Dependency vulnerability check (informational)
         run: npm audit --audit-level=high || echo "::warning::Review npm audit findings"
 
+      - name: Validate 39-agent registry schemas
+        run: npm run validate:registry
+
+      - name: Validate SQL migrations (Agent 23 static safety linter)
+        run: npm run validate:migrations
+
       - name: Typecheck
         run: npm run typecheck
 
       - name: Build
         run: npm run build
 
-      - name: Run full automated test suite (Agents 1-39 + SaaS Platform)
+      - name: Run full automated test suite (Agents 1-39 + SaaS Platform + E2E & Validator)
         run: npm test
 
       - name: Publish CI summary

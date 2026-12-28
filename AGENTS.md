@@ -1,23 +1,20 @@
 # AGENTS.md — AI Web App Testing Platform
 
 ## Repository Scope
-This repository is an incremental monorepo for a 10-agent AI Web App Testing Platform.
+This repository is an incremental monorepo for the **AI Quality Engineering Platform** containing **39 registered specialist AI agents** plus a SaaS Control Plane API, Web Dashboard, Independent Validator, and Supabase RLS migrations.
 Currently implemented:
-- **Agent 1 (`agents/browser-testing/`)** — AI Browser Testing Agent (Playwright-based, deterministic test execution, optional read-only AI failure explanations).
-- **Agent 2 (`agents/api-testing/`)** — AI API & Backend Testing Agent (HTTP GET/POST/PUT/PATCH/DELETE testing, status/header/JSON validation, SSRF/redirect guards, redaction).
-- **Agent 3 (`agents/media-upload-testing/`)** — AI File Upload & Media Testing Agent (multipart uploads, filename/traversal/MIME/size guards, media retrieval via Agent 2, preview checks via Agent 1).
-- **Agent 4 (`agents/chatbot-eval/`)** — AI Chatbot & Model Evaluation Agent (multi-turn conversations, deterministic assertions/rubrics, repeatability, synthetic-secret guards, evidence-backed model comparison).
-- **Agent 5 (`agents/performance-testing/`)** — AI Performance Testing Agent (bounded HTTP latency/percentiles/concurrency via Agent 2, browser page-load/FCP/LCP/CLS/resource timing via Agent 1, baseline comparison, hard safety caps).
-- **Agent 6 (`agents/security-privacy/`)** — AI Security & Privacy Testing Agent (passive headers/cookies/CORS/disclosure/caching, SRI/mixed-content/tabnabbing, synthetic-secret & privacy-marker scans, authorized RBAC/cross-user checks, harmless canary reflection, strict SSRF/redaction guards).
-- **Agent 7 (`agents/code-analysis/`)** — AI Source Code Analysis & Fix Suggestion Agent (scoped realpath-contained discovery, TS/JS AST & JSON syntax checks, secret redaction, optional safe `tsc --noEmit`, minimal suggest-only fix proposals, optional read-only AI advisor).
-- **Agent 8 (`agents/bug-verification/`)** — AI Bug Verification & Quality Assurance Agent (multi-agent finding normalization, safe HTTP/browser/code reproduction, duplicate candidate detection, fix comparison, consequential-action & SSRF guards).
-- **Agent 9 (`agents/reporting/`)** — AI Reporting & Recommendations Agent (grounded executive, technical, severity-grouped, and historical reports, traceable recommendations, Markdown/JSON/escaped-HTML outputs).
-- **Agent 10 (`agents/orchestrator/`)** — Master Orchestrator Agent (central registry for Agents 1–9, strict workflow state machine, bounded concurrency/retries/timeouts, idempotency, cancellation, pluggable `InMemoryRunStore`).
+- **Agents 1–10** — Core specialists & orchestrator (`browser-testing`, `api-testing`, `media-upload-testing`, `chatbot-eval`, `performance-testing`, `security-privacy`, `code-analysis`, `bug-verification`, `reporting`, `orchestrator`).
 - **Agents 11–24** — Extended specialist testing agents (`accessibility`, `seo-metadata`, `link-checker`, `schema-contract`, `i18n-localization`, `dependency-audit`, `css-layout-audit`, `error-log-analyzer`, `dns-tls-audit`, `env-config-audit`, `rate-limit-check`, `webhook-verifier`, `db-migration-linter`, `release-readiness`).
-- **Agent 25 (`agents/unified-coordinator/`)** — Unified 25-Agent Platform Coordinator combining unmodified Agents 1–10 + Agents 11–24 under one single `SpecialistAgent` entrypoint.
-- **Directive Specialist Agents 26–37** — `visual-regression`, `cicd-pr-testing`, `coverage-mutation`, `ai-security-eval`, `db-integrity`, `resilience-testing`, `mobile-device-testing`, `property-fuzz-testing`, `identity-auth-testing`, `realtime-ws-testing`, `notification-testing`, `observability-intelligence` (all connected via `createFullPlatformRegistry()`).
+- **Agent 25 (`agents/unified-coordinator/`)** — Unified 25-Agent Platform Coordinator combining unmodified Agents 1–10 + Agents 11–24 under one `SpecialistAgent` entrypoint.
+- **Agents 26–37** — Directive specialists (`visual-regression`, `cicd-pr-testing`, `coverage-mutation`, `ai-security-eval`, `db-integrity`, `resilience-testing`, `mobile-device-testing`, `property-fuzz-testing`, `identity-auth-testing`, `realtime-ws-testing`, `notification-testing`, `observability-intelligence`).
+- **Agent 38 (`agents/website-performance-intel/`)** — `WebsitePerformanceIntelligenceAgent` (real Playwright Chromium NavigationTiming, Web Vitals, `longtask` + LoAF fallback, cold/warm cache, baseline comparison, optional authorized backend telemetry).
+- **Agent 39 (`agents/testing-assistant/`)** — `AITestingAssistantAgent` (tenant-isolated, evidence-grounded report intelligence, validated test planning, permission-gated tool proposals, prompt-injection refusal, deterministic offline fallback).
+- **Live Website Scanner (`agents/live-site-scanner/`)** — Single-browser Playwright rendered-DOM multi-agent scanner.
+- **Platform SaaS Layer (`platform/`)** — `contracts/`, `datasets/`, `multimodal/`, `evidence/`, `observability/`, `persistence/src/supabase-adapter.ts`, `validator/`, and `server/` (REST API + accessible web dashboard with RBAC, tenant isolation, rate limiting, `Idempotency-Key`, bounded concurrency, reports `.md`/`.json`, run comparison).
+- **Supabase SQL Migrations (`supabase/migrations/`)** — `0001_ai_qe_platform.sql`, `0002_perf_intel_and_assistant.sql`, `0003_indexes_and_reliability.sql` (statically linted by Agent 23; **not yet applied to a live Supabase project**).
+- **Operational Scripts (`scripts/`)** — `validate-registry.ts`, `validate-migrations.ts`, `smoke-test.mjs`.
 
-The REST API, Supabase persistence tables, durable background worker queue, and web dashboard UI are **not implemented yet**. Do not add fake stubs pretending they exist.
+**Not yet live / external setup required:** Live Supabase database connection, live Vercel/Netlify deployment, live paid LLM API key, Appium native mobile device farm, and live SMTP/SMS sandboxes. Do not claim external integrations are live unless verified.
 
 ## Engineering Rules
 - Use strict TypeScript (`npm run typecheck`) and Node ESM (`"type": "module"`, `.js` extensions on relative imports).
