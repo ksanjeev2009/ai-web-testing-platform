@@ -150,11 +150,23 @@ export async function runWebsitePerformanceIntelligence(
           }
         });
 
-        // Install PerformanceObservers BEFORE navigation to capture LCP, CLS, and Long Tasks accurately
+        // Install PerformanceObservers BEFORE navigation to capture LCP, CLS, Long Tasks, and LoAF accurately
         await page.addInitScript(() => {
           const w = window as unknown as Record<string, unknown>;
-          const obsData = { lcp: null as number | null, cls: 0, longTaskCount: 0, longTaskBlockingMs: 0 };
-          const observers: { longtask?: PerformanceObserver; lcp?: PerformanceObserver; cls?: PerformanceObserver } = {};
+          const obsData = {
+            lcp: null as number | null,
+            cls: 0,
+            longTaskCount: 0,
+            longTaskBlockingMs: 0,
+            loafCount: 0,
+            loafBlockingMs: 0,
+          };
+          const observers: {
+            longtask?: PerformanceObserver;
+            loaf?: PerformanceObserver;
+            lcp?: PerformanceObserver;
+            cls?: PerformanceObserver;
+          } = {};
           w.__perfObs = obsData;
           w.__perfObservers = observers;
           try {
@@ -187,6 +199,19 @@ export async function runWebsitePerformanceIntelligence(
             }
             observers.longtask = o;
           } catch {}
+          try {
+            const o = new PerformanceObserver((list) => {
+              for (const entry of list.getEntries() as Array<PerformanceEntry & { blockingDuration?: number }>) {
+                const bd = Math.round(entry.blockingDuration ?? Math.max(0, entry.duration - 50));
+                if (bd > 0) {
+                  obsData.loafCount += 1;
+                  obsData.loafBlockingMs += bd;
+                }
+              }
+            });
+            o.observe({ type: "long-animation-frame", buffered: true });
+            observers.loaf = o;
+          } catch {}
         });
 
         let failedResourceCount = 0;
@@ -206,10 +231,29 @@ export async function runWebsitePerformanceIntelligence(
           const fcp = performance.getEntriesByName("first-contentful-paint")[0] as PerformanceEntry | undefined;
           const resources = performance.getEntriesByType("resource") as Array<PerformanceResourceTiming & { renderBlockingStatus?: string }>;
           const w = window as unknown as {
-            __perfObs?: { lcp: number | null; cls: number; longTaskCount: number; longTaskBlockingMs: number };
-            __perfObservers?: { longtask?: PerformanceObserver; lcp?: PerformanceObserver; cls?: PerformanceObserver };
+            __perfObs?: {
+              lcp: number | null;
+              cls: number;
+              longTaskCount: number;
+              longTaskBlockingMs: number;
+              loafCount: number;
+              loafBlockingMs: number;
+            };
+            __perfObservers?: {
+              longtask?: PerformanceObserver;
+              loaf?: PerformanceObserver;
+              lcp?: PerformanceObserver;
+              cls?: PerformanceObserver;
+            };
           };
-          const obs = w.__perfObs ?? { lcp: null, cls: 0, longTaskCount: 0, longTaskBlockingMs: 0 };
+          const obs = w.__perfObs ?? {
+            lcp: null,
+            cls: 0,
+            longTaskCount: 0,
+            longTaskBlockingMs: 0,
+            loafCount: 0,
+            loafBlockingMs: 0,
+          };
           const observers = w.__perfObservers;
           if (observers?.lcp) {
             for (const entry of observers.lcp.takeRecords()) obs.lcp = Math.round(entry.startTime);
@@ -225,6 +269,17 @@ export async function runWebsitePerformanceIntelligence(
               obs.longTaskBlockingMs += Math.max(0, Math.round(entry.duration - 50));
             }
           }
+          if (observers?.loaf) {
+            for (const entry of observers.loaf.takeRecords() as Array<PerformanceEntry & { blockingDuration?: number }>) {
+              const bd = Math.round(entry.blockingDuration ?? Math.max(0, entry.duration - 50));
+              if (bd > 0) {
+                obs.loafCount += 1;
+                obs.loafBlockingMs += bd;
+              }
+            }
+          }
+          const finalLongTaskCount = obs.longTaskCount > 0 ? obs.longTaskCount : obs.loafCount;
+          const finalLongTaskBlockingMs = obs.longTaskBlockingMs > 0 ? obs.longTaskBlockingMs : obs.loafBlockingMs;
           const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
           const urlCounts = new Map<string, number>();
           let totalTransferBytes = 0;
@@ -260,8 +315,8 @@ export async function runWebsitePerformanceIntelligence(
               lcpMs: obs.lcp,
               cls: Math.round(obs.cls * 1000) / 1000,
               inpMs: null, // Requires real user interactions (CrUX/field data)
-              longTaskCount: obs.longTaskCount,
-              longTaskBlockingMs: obs.longTaskBlockingMs,
+              longTaskCount: finalLongTaskCount,
+              longTaskBlockingMs: finalLongTaskBlockingMs,
               usedJsHeapBytes: mem ? mem.usedJSHeapSize : null,
             },
             requestCount: resources.length + 1,
