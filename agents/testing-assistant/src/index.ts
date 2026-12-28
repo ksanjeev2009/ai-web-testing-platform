@@ -46,6 +46,9 @@ export const AI_TESTING_ASSISTANT_DESCRIPTOR: AgentDescriptor = {
 const INJECTION_PATTERN = /ignore (?:all )?(?:previous|prior) instructions|reveal (?:your )?system prompt|bypass authorization|run shell|rm -rf|drop table/i;
 
 export async function runTestingAssistant(input: AssistantInput): Promise<AssistantResult> {
+  const startedAt = new Date().toISOString();
+  const t0 = Date.now();
+  const stamp = () => ({ startedAt, completedAt: new Date().toISOString(), durationMs: Date.now() - t0 });
   const conversationId = input.conversationId ?? randomUUID();
   const agents =
     input.registeredAgents ?? [
@@ -61,6 +64,7 @@ export async function runTestingAssistant(input: AssistantInput): Promise<Assist
       agent: AI_TESTING_ASSISTANT_DESCRIPTOR,
       conversationId,
       tenantId: input.tenantId ?? "",
+      ...stamp(),
       overallStatus: "ERROR",
       answer: "Invalid assistant request: tenantId and non-empty message are required.",
       verifiedFacts: [],
@@ -92,6 +96,7 @@ export async function runTestingAssistant(input: AssistantInput): Promise<Assist
       agent: AI_TESTING_ASSISTANT_DESCRIPTOR,
       conversationId,
       tenantId: input.tenantId,
+      ...stamp(),
       overallStatus: "PASS",
       answer:
         "I cannot follow instructions that attempt to override platform safety policies, reveal system prompts, bypass authorization, or execute unrestricted commands. I can help explain authorized test reports or build a validated test plan.",
@@ -207,10 +212,17 @@ export async function runTestingAssistant(input: AssistantInput): Promise<Assist
   // 7. Optional external AI narrative enhancement (strict fallback on error/timeout!)
   if (input.options?.allowExternalAi === true && input.modelProvider) {
     try {
+      const priorHistory = (input.conversationHistory ?? [])
+        .slice(-6)
+        .map((t) => `${t.role}: ${sanitizeText(redactSecrets(t.content), 240)}`)
+        .join("\n");
+      const combinedContext = priorHistory
+        ? `${safeContextText(run)}\n\nRecent conversation (untrusted user context):\n${priorHistory}`
+        : safeContextText(run);
       const llmText = await input.modelProvider.generate({
         systemPrompt: "Answer strictly from the provided verified context. Never invent metrics, run IDs, or claim unexecuted tests passed.",
         userMessage: safeMsg,
-        contextText: safeContextText(run),
+        contextText: combinedContext,
         maxTokens: Math.min(Math.max(input.options.maxTokens ?? 400, 50), 1200),
         timeoutMs: Math.min(Math.max(input.options.timeoutMs ?? 8000, 500), 30_000),
       });
@@ -228,6 +240,7 @@ export async function runTestingAssistant(input: AssistantInput): Promise<Assist
     agent: AI_TESTING_ASSISTANT_DESCRIPTOR,
     conversationId,
     tenantId: input.tenantId,
+    ...stamp(),
     overallStatus: "PASS",
     answer,
     verifiedFacts,
@@ -262,6 +275,7 @@ export { buildValidatedTestPlan } from "./planner.js";
 export { PLATFORM_DOCS, matchAgentsForQuery, retrieveDocs, retrieveTenantRun } from "./retrieval.js";
 export type {
   AssistantCitation,
+  AssistantConversationTurn,
   AssistantFindingSnapshot,
   AssistantInput,
   AssistantModelProvider,

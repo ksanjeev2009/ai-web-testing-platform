@@ -64,7 +64,12 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
 
 function classifyAgentOutputStatus(output: unknown): AgentRunInputSummary["status"] {
   if (!output || typeof output !== "object") return "ERROR";
-  const status = (output as Record<string, unknown>).overallStatus;
+  const obj = output as Record<string, unknown>;
+  const status = obj.overallStatus;
+  if (status === "PASS" && obj.runError) {
+    // Never treat conflicting output (PASS + runError) as a successful execution.
+    return "ERROR";
+  }
   if (status === "PASS" || status === "FAIL" || status === "ERROR" || status === "SKIPPED") {
     return status;
   }
@@ -76,7 +81,45 @@ function buildSummaryFromOutput(status: AgentRunInputSummary["status"], output: 
   const obj = output as Record<string, unknown>;
   const err = obj.runError as { message?: string } | undefined;
   if (err?.message) return sanitizeText(err.message, 200);
+  if (obj.overallStatus === "PASS" && obj.runError) return "Invalid conflicting output: overallStatus=PASS with runError present";
   return `Completed with overallStatus=${status}`;
+}
+
+/**
+ * Computes execution batches (topological layers) over `tasks` respecting `entry.dependencies`
+ * when dependent agents appear in the same run. Throws on dependency cycles.
+ */
+function buildDependencyLayers(
+  tasks: OrchestratorInput["tasks"],
+  registry: AgentRegistry
+): Array<Array<{ idx: number; task: OrchestratorInput["tasks"][number] }>> {
+  const presentIds = new Set(tasks.map((t) => t.agentId));
+  const pending = tasks.map((task, idx) => ({ idx, task }));
+  const completedIds = new Set<string>();
+  const layers: Array<Array<{ idx: number; task: OrchestratorInput["tasks"][number] }>> = [];
+
+  while (pending.length > 0) {
+    const ready: typeof pending = [];
+    const remaining: typeof pending = [];
+    for (const item of pending) {
+      const entry = registry.get(item.task.agentId);
+      const deps = (entry?.dependencies ?? []).filter((d) => presentIds.has(d) && d !== item.task.agentId);
+      if (deps.every((d) => completedIds.has(d))) ready.push(item);
+      else remaining.push(item);
+    }
+    if (ready.length === 0) {
+      throw new ApiAgentError(
+        "DEPENDENCY_CYCLE",
+        "validation",
+        `Circular dependency detected among tasks: ${remaining.map((r) => r.task.agentId).join(", ")}`
+      );
+    }
+    layers.push(ready);
+    for (const r of ready) completedIds.add(r.task.agentId);
+    pending.length = 0;
+    pending.push(...remaining);
+  }
+  return layers;
 }
 
 async function runWithRetry(params: {
@@ -197,7 +240,7 @@ export async function runMasterOrchestration(
       collectedFindings: [],
       warnings,
       explicitLimitations: [
-        "Execution uses pluggable in-memory store by default; Supabase/queue-worker persistence is not configured yet.",
+        "Default store is InMemoryRunStore; configure SupabaseRunStore with live SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for durable persistence.",
       ],
       runError: serializeApiError(err),
     };
@@ -250,7 +293,7 @@ export async function runMasterOrchestration(
     return failEarly(new ApiAgentError("INVALID_CONFIG", "validation", "tasks must be an array."));
   }
 
-  // Validate all requested agents exist & are available before dispatching
+  // Validate all requested agents exist, are available, and have valid registered dependencies
   for (const task of input.tasks) {
     const entry = registry.get(task.agentId);
     if (!entry) {
@@ -263,35 +306,56 @@ export async function runMasterOrchestration(
         new ApiAgentError("AGENT_UNAVAILABLE", "execution", `Agent "${entry.descriptor.id}" is marked unavailable.`)
       );
     }
+    for (const depId of entry.dependencies) {
+      if (!registry.get(depId)) {
+        return failEarly(
+          new ApiAgentError(
+            "MISSING_DEPENDENCY",
+            "validation",
+            `Agent "${entry.descriptor.id}" declares missing dependency "${sanitizeText(depId, 60)}".`
+          )
+        );
+      }
+    }
+  }
+
+  let layers: ReturnType<typeof buildDependencyLayers>;
+  try {
+    layers = buildDependencyLayers(input.tasks, registry);
+  } catch (err) {
+    return failEarly(err);
   }
 
   const defaultTimeout = Math.min(Math.max(input.limits?.agentTimeoutMs ?? 30_000, 100), 120_000);
   const defaultRetries = Math.min(Math.max(input.limits?.maxRetriesPerAgent ?? 1, 0), 2);
   const concurrency = Math.min(Math.max(input.limits?.maxConcurrency ?? 2, 1), 4);
 
-  fsm.transition("running", `Executing ${input.tasks.length} testing agent(s)`);
+  fsm.transition("running", `Executing ${input.tasks.length} testing agent(s) across ${layers.length} dependency layer(s)`);
   notify(`Running ${input.tasks.length} agent(s)`);
 
-  // Bounded worker pool execution
+  // Bounded worker pool execution respecting topological dependency layers
   const agentExecutions: AgentExecutionRecord[] = new Array(input.tasks.length);
-  let cursor = 0;
-  const runWorker = async (): Promise<void> => {
-    while (cursor < input.tasks.length) {
-      const idx = cursor++;
-      const task = input.tasks[idx]!;
-      const entry = registry.get(task.agentId)!;
-      agentExecutions[idx] = await runWithRetry({
-        entry,
-        input: task.input,
-        timeoutMs: task.timeoutMs ?? defaultTimeout,
-        maxRetries: task.maxRetries ?? defaultRetries,
-        signal: input.options?.signal,
-      });
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, Math.max(1, input.tasks.length)) }, () => runWorker())
-  );
+  for (const layer of layers) {
+    if (input.options?.signal?.aborted) break;
+    let cursor = 0;
+    const runWorker = async (): Promise<void> => {
+      while (cursor < layer.length) {
+        const item = layer[cursor++]!;
+        const entry = registry.get(item.task.agentId)!;
+        agentExecutions[item.idx] = await runWithRetry({
+          entry,
+          input: item.task.input,
+          timeoutMs: item.task.timeoutMs ?? defaultTimeout,
+          maxRetries: item.task.maxRetries ?? defaultRetries,
+          signal: input.options?.signal,
+        });
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, Math.max(1, layer.length)) }, () => runWorker())
+    );
+  }
+  const executedRecords = agentExecutions.filter((e): e is AgentExecutionRecord => Boolean(e));
 
   // Check if cancelled mid-run
   if (input.options?.signal?.aborted) {
@@ -307,7 +371,7 @@ export async function runMasterOrchestration(
       overallStatus: "SKIPPED",
       transitions: fsm.history,
       registeredAgentIds: registry.ids(),
-      agentExecutions,
+      agentExecutions: executedRecords,
       collectedFindings: [],
       warnings: ["Run cancelled; partial agent records preserved."],
       explicitLimitations: ["Verification and reporting skipped due to cancellation."],
@@ -319,7 +383,7 @@ export async function runMasterOrchestration(
   // Extract findings from all testing agents
   const bugInputs: BugFindingInput[] = [...(input.extraFindings ?? [])];
   const collectedFindings: ReportFindingRecord[] = [];
-  for (const exec of agentExecutions) {
+  for (const exec of executedRecords) {
     if (exec.output) {
       const extracted = extractFindingsFromAgentOutput(exec.agentId, exec.output);
       bugInputs.push(...extracted.bugInputs);
@@ -443,8 +507,8 @@ export async function runMasterOrchestration(
     reportResult,
     warnings,
     explicitLimitations: [
-      "Default store is InMemoryRunStore; durable Supabase persistence and background worker queues are not yet implemented in this repository.",
-      "No web dashboard UI exists in this repository yet; Agent 10 exposes programmatic and CLI entrypoints.",
+      "Default persistence is InMemoryRunStore; live Supabase durability requires configured SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+      "Web control plane & dashboard live in platform/server/; Agent 10 itself exposes programmatic and CLI entrypoints.",
       "Does not automatically apply Agent 7 code-fix suggestions.",
     ],
   };

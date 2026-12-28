@@ -67,6 +67,12 @@ export interface AssistantModelProvider {
   generate(params: { systemPrompt: string; userMessage: string; contextText: string; maxTokens: number; timeoutMs: number }): Promise<string>;
 }
 
+export interface AssistantConversationTurn {
+  role: "user" | "assistant";
+  content: string;
+  at?: string;
+}
+
 export interface AssistantInput {
   conversationId?: string;
   tenantId: string;
@@ -75,6 +81,8 @@ export interface AssistantInput {
   selectedRunId?: string;
   targetUrl?: string;
   authorization?: TargetAuthorization;
+  /** Optional bounded prior conversation turns (redacted before model calls; never leaked across tenants). */
+  conversationHistory?: AssistantConversationTurn[];
   /** Authorized tenant runs supplied by backend persistence (filtered again by tenantId!). */
   availableRuns?: AssistantRunSnapshot[];
   /** Optional read-only capability override; defaults to real platform registry. */
@@ -94,6 +102,9 @@ export interface AssistantResult {
   agent: AgentDescriptor;
   conversationId: string;
   tenantId: string;
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
   overallStatus: ApiOverallStatus;
   answer: string;
   verifiedFacts: string[];

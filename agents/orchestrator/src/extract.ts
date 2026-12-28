@@ -78,6 +78,46 @@ export function extractFindingsFromAgentOutput(
     return { bugInputs, reportRecords };
   }
 
+  if (agentId === "agent-38-website-performance-intel" && Array.isArray(obj.findings)) {
+    for (const f of obj.findings as Array<Record<string, unknown>>) {
+      const id = String(f.id ?? `perf-intel-${reportRecords.length + 1}`);
+      const sevRaw = String(f.severity ?? "medium");
+      const severity = (["critical", "high", "medium", "low", "info"].includes(sevRaw) ? sevRaw : "medium") as ReportFindingRecord["severity"];
+      const confRaw = String(f.confidence ?? "medium");
+      const confidence = (["high", "medium", "low"].includes(confRaw) ? confRaw : "medium") as ReportFindingRecord["confidence"];
+      const summary = String(f.summary ?? "Performance bottleneck detected");
+      const target = typeof f.affectedTarget === "string" ? f.affectedTarget : undefined;
+      const evidence = f.measuredValue !== undefined ? `${String(f.measuredValue)}${String(f.unit ?? "")}` : summary;
+      const recs = Array.isArray(f.recommendations) ? f.recommendations.map(String) : [];
+      const repro = typeof f.reproductionSteps === "string" ? [f.reproductionSteps] : undefined;
+      bugInputs.push({
+        id,
+        sourceAgent: agentId,
+        sourceRunId: runId,
+        title: summary,
+        severity,
+        confidence,
+        target,
+        errorSignature: String(f.category ?? "performance"),
+        actual: evidence,
+        mode: "evidence_only",
+      });
+      reportRecords.push({
+        id,
+        sourceAgent: agentId,
+        title: summary,
+        severity,
+        confidence,
+        target,
+        errorSignature: String(f.category ?? "performance"),
+        evidence,
+        remediation: recs[0],
+        reproductionSteps: repro,
+      });
+    }
+    return { bugInputs, reportRecords };
+  }
+
   // Generic extraction for Agents 1–5 test arrays
   if (Array.isArray(obj.tests)) {
     for (const t of obj.tests as Array<Record<string, unknown>>) {

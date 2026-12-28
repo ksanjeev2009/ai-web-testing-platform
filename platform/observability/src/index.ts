@@ -4,20 +4,14 @@
 
 import { randomUUID } from "node:crypto";
 import { redactSecrets, sanitizeText } from "../../../agents/browser-testing/src/index.js";
-import { listAll37PlatformAgents } from "../../../agents/unified-coordinator/src/extended-registry.js";
-import { WEBSITE_PERF_INTEL_DESCRIPTOR } from "../../../agents/website-performance-intel/src/index.js";
-import { AI_TESTING_ASSISTANT_DESCRIPTOR } from "../../../agents/testing-assistant/src/index.js";
+import { listAllPlatformAgents } from "../../../agents/unified-coordinator/src/extended-registry.js";
 import type { AgentHealthStatus, AuditEvent, CostRecord } from "../../contracts/src/index.js";
 
 const EXTERNAL_SERVICE_SLOTS = new Set([4, 27, 30, 32, 35, 36]);
 
 export function checkAllAgentsHealth(): AgentHealthStatus[] {
   const checkedAt = new Date().toISOString();
-  const all = [
-    ...listAll37PlatformAgents(),
-    WEBSITE_PERF_INTEL_DESCRIPTOR,
-    AI_TESTING_ASSISTANT_DESCRIPTOR,
-  ];
+  const all = listAllPlatformAgents();
   return all.map((d) => ({
     agentId: d.id,
     name: d.name,
