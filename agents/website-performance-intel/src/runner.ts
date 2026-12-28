@@ -222,8 +222,20 @@ export async function runWebsitePerformanceIntelligence(
         page.on("pageerror", () => { consoleErrorCount += 1; });
 
         await page.goto(targetUrl, { waitUntil: "load", timeout: timeoutMs });
-        // Brief settle to flush LCP/longtask observers without hanging on polling pages
-        await page.waitForTimeout(250);
+        // Flush pending LCP, longtask, and long-animation-frame entries by yielding through
+        // two animation frames (bounded by a 250ms timeout so throttled pages never hang).
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              const t = setTimeout(resolve, 250);
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  clearTimeout(t);
+                  resolve();
+                })
+              );
+            })
+        );
         finalUrl = page.url();
 
         const collected = await page.evaluate(() => {
