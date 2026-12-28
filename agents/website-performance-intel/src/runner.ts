@@ -153,27 +153,35 @@ export async function runWebsitePerformanceIntelligence(
         // Install PerformanceObservers BEFORE navigation to capture LCP, CLS, and Long Tasks accurately
         await page.addInitScript(() => {
           const w = window as unknown as Record<string, unknown>;
-          w.__perfObs = { lcp: null, cls: 0, longTaskCount: 0, longTaskBlockingMs: 0 };
-          const obsData = w.__perfObs as { lcp: number | null; cls: number; longTaskCount: number; longTaskBlockingMs: number };
+          const obsData = { lcp: null as number | null, cls: 0, longTaskCount: 0, longTaskBlockingMs: 0 };
+          const observers: { longtask?: PerformanceObserver; lcp?: PerformanceObserver; cls?: PerformanceObserver } = {};
+          w.__perfObs = obsData;
+          w.__perfObservers = observers;
           try {
-            new PerformanceObserver((list) => {
+            const o = new PerformanceObserver((list) => {
               for (const entry of list.getEntries()) obsData.lcp = Math.round(entry.startTime);
-            }).observe({ type: "largest-contentful-paint", buffered: true });
+            });
+            o.observe({ type: "largest-contentful-paint", buffered: true });
+            observers.lcp = o;
           } catch {}
           try {
-            new PerformanceObserver((list) => {
+            const o = new PerformanceObserver((list) => {
               for (const entry of list.getEntries() as Array<PerformanceEntry & { hadRecentInput?: boolean; value?: number }>) {
                 if (!entry.hadRecentInput) obsData.cls += entry.value ?? 0;
               }
-            }).observe({ type: "layout-shift", buffered: true });
+            });
+            o.observe({ type: "layout-shift", buffered: true });
+            observers.cls = o;
           } catch {}
           try {
-            new PerformanceObserver((list) => {
+            const o = new PerformanceObserver((list) => {
               for (const entry of list.getEntries()) {
                 obsData.longTaskCount += 1;
                 obsData.longTaskBlockingMs += Math.max(0, Math.round(entry.duration - 50));
               }
-            }).observe({ type: "longtask", buffered: true });
+            });
+            o.observe({ type: "longtask", buffered: true });
+            observers.longtask = o;
           } catch {}
         });
 
@@ -186,15 +194,33 @@ export async function runWebsitePerformanceIntelligence(
 
         await page.goto(targetUrl, { waitUntil: "load", timeout: timeoutMs });
         // Brief settle to flush LCP/longtask observers without hanging on polling pages
-        await page.waitForTimeout(150);
+        await page.waitForTimeout(250);
         finalUrl = page.url();
 
         const collected = await page.evaluate(() => {
           const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
           const fcp = performance.getEntriesByName("first-contentful-paint")[0] as PerformanceEntry | undefined;
           const resources = performance.getEntriesByType("resource") as Array<PerformanceResourceTiming & { renderBlockingStatus?: string }>;
-          const w = window as unknown as { __perfObs?: { lcp: number | null; cls: number; longTaskCount: number; longTaskBlockingMs: number } };
+          const w = window as unknown as {
+            __perfObs?: { lcp: number | null; cls: number; longTaskCount: number; longTaskBlockingMs: number };
+            __perfObservers?: { longtask?: PerformanceObserver; lcp?: PerformanceObserver; cls?: PerformanceObserver };
+          };
           const obs = w.__perfObs ?? { lcp: null, cls: 0, longTaskCount: 0, longTaskBlockingMs: 0 };
+          const observers = w.__perfObservers;
+          if (observers?.lcp) {
+            for (const entry of observers.lcp.takeRecords()) obs.lcp = Math.round(entry.startTime);
+          }
+          if (observers?.cls) {
+            for (const entry of observers.cls.takeRecords() as Array<PerformanceEntry & { hadRecentInput?: boolean; value?: number }>) {
+              if (!entry.hadRecentInput) obs.cls += entry.value ?? 0;
+            }
+          }
+          if (observers?.longtask) {
+            for (const entry of observers.longtask.takeRecords()) {
+              obs.longTaskCount += 1;
+              obs.longTaskBlockingMs += Math.max(0, Math.round(entry.duration - 50));
+            }
+          }
           const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
           const urlCounts = new Map<string, number>();
           let totalTransferBytes = 0;

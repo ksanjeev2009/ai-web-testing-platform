@@ -25,8 +25,8 @@ before(async () => {
       setTimeout(() => {
         res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" });
         res.end(`<html lang="en"><head><title>Slow</title></head><body><h1>Slow Page</h1><img src="/missing.png"><script>
-          const end = Date.now() + 120;
-          while (Date.now() < end) {}
+          const end = performance.now() + 180;
+          while (performance.now() < end) {}
           fetch('/dup'); fetch('/dup');
         </script></body></html>`);
       }, 220);
