@@ -11,7 +11,7 @@ import type { AgentHealthStatus, AuditEvent, CostRecord } from "../../contracts/
 
 const EXTERNAL_SERVICE_SLOTS = new Set([4, 27, 30, 32, 35, 36]);
 
-export function checkAll37AgentsHealth(): AgentHealthStatus[] {
+export function checkAllAgentsHealth(): AgentHealthStatus[] {
   const checkedAt = new Date().toISOString();
   const all = [
     ...listAll37PlatformAgents(),
@@ -22,6 +22,8 @@ export function checkAll37AgentsHealth(): AgentHealthStatus[] {
     agentId: d.id,
     name: d.name,
     slot: d.slot,
+    version: d.version,
+    capabilities: [...d.capabilities],
     available: true,
     requiresExternalService: EXTERNAL_SERVICE_SLOTS.has(d.slot),
     checkedAt,
@@ -39,6 +41,9 @@ export function checkAll37AgentsHealth(): AgentHealthStatus[] {
                 : "Ready (deterministic local execution).",
   }));
 }
+
+/** Backward-compatible alias retained for callers importing the earlier name. */
+export const checkAll37AgentsHealth = checkAllAgentsHealth;
 
 export class PlatformAuditLog {
   private readonly events: AuditEvent[] = [];

@@ -92,8 +92,23 @@ export interface AgentHealthStatus {
   agentId: string;
   name: string;
   slot: number;
+  version?: string;
+  capabilities?: string[];
   available: boolean;
   requiresExternalService: boolean;
   checkedAt: string;
   note: string;
+}
+
+export interface RunComparisonSummary {
+  baselineRunId: string;
+  currentRunId: string;
+  compatibleTargets: boolean;
+  baselineFindingsCount: number;
+  currentFindingsCount: number;
+  newFindingsCount: number;
+  resolvedFindingsCount: number;
+  persistentFindingsCount: number;
+  durationDeltaMs: number | null;
+  verdict: "improved" | "regressed" | "unchanged" | "incompatible";
 }
