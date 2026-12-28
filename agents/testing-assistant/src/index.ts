@@ -13,7 +13,6 @@
 import { randomUUID } from "node:crypto";
 import { redactSecrets, sanitizeText } from "../../browser-testing/src/index.js";
 import { ApiAgentError, serializeApiError } from "../../api-testing/src/index.js";
-import { listAll37PlatformAgents } from "../../unified-coordinator/src/extended-registry.js";
 import { WEBSITE_PERF_INTEL_DESCRIPTOR } from "../../website-performance-intel/src/index.js";
 import { matchAgentsForQuery, retrieveDocs, retrieveTenantRun, safeContextText } from "./retrieval.js";
 import { buildValidatedTestPlan } from "./planner.js";
@@ -50,12 +49,18 @@ export async function runTestingAssistant(input: AssistantInput): Promise<Assist
   const t0 = Date.now();
   const stamp = () => ({ startedAt, completedAt: new Date().toISOString(), durationMs: Date.now() - t0 });
   const conversationId = input.conversationId ?? randomUUID();
-  const agents =
-    input.registeredAgents ?? [
+  let agents: AgentDescriptor[];
+  if (input.registeredAgents) {
+    agents = input.registeredAgents;
+  } else {
+    // Dynamic import breaks static runtime cycle with extended-registry.ts
+    const { listAll37PlatformAgents } = await import("../../unified-coordinator/src/extended-registry.js");
+    agents = [
       ...listAll37PlatformAgents(),
       WEBSITE_PERF_INTEL_DESCRIPTOR,
       AI_TESTING_ASSISTANT_DESCRIPTOR,
     ];
+  }
   const rawMsg = (input.message ?? "").trim();
 
   if (!input.tenantId?.trim() || !rawMsg) {

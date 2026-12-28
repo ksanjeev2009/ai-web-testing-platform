@@ -91,5 +91,8 @@ describe("Phases 5–6 — Security, RBAC, Observability & Reliability Hardening
     assert.ok((csvRes.headers.get("content-disposition") ?? "").includes("attachment"));
     const csvText = await csvRes.text();
     assert.ok(csvText.startsWith('"runId","projectId"'));
+
+    const favRes = await fetch(`${api.url}/favicon.ico`);
+    assert.equal(favRes.status, 204);
   });
 });

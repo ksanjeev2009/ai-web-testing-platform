@@ -260,6 +260,13 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
       return;
     }
 
+    // Prevent browser 404 console noise for favicon.ico
+    if (method === "GET" && pathname === "/favicon.ico") {
+      res.writeHead(204, { "Cache-Control": "public, max-age=86400" });
+      res.end();
+      return;
+    }
+
     // Public liveness check
     if (method === "GET" && pathname === "/api/health") {
       sendJson(res, 200, {
