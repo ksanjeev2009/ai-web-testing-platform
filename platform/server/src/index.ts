@@ -17,6 +17,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { scanLiveWebsite, type LiveSiteScanResult } from "../../../agents/live-site-scanner/src/index.js";
 import { renderReportMarkdown } from "../../../agents/reporting/src/index.js";
+import {
+  WebsitePerformanceIntelligenceAgent,
+  type CacheMode,
+  type PerfIntelRunResult,
+} from "../../../agents/website-performance-intel/src/index.js";
+import {
+  AITestingAssistantAgent,
+  type AssistantRunSnapshot,
+} from "../../../agents/testing-assistant/src/index.js";
 import { DatasetRegistryService, HuggingFaceRemoteDatasetProvider } from "../../datasets/src/index.js";
 import { EvidenceArtifactStore } from "../../evidence/src/index.js";
 import { evaluateGeneratedImage } from "../../multimodal/src/index.js";
@@ -102,6 +111,8 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
   const skipDnsLookup = Boolean(options?.skipDnsLookup);
 
   const runs = new Map<string, PlatformRunRecord>();
+  const perfIntelRuns = new Map<string, { tenantId: string; result: PerfIntelRunResult }>();
+  const conversations = new Map<string, { tenantId: string; id: string; messages: Array<{ role: string; content: string; at: string }> }>();
   const auditLog = new PlatformAuditLog();
   const evidenceStore = new EvidenceArtifactStore();
   const datasetRegistry = options?.datasetRegistry ?? new DatasetRegistryService();
@@ -325,6 +336,147 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
             imageBytes: b64 ? Buffer.from(b64, "base64") : undefined,
           });
           sendJson(res, 200, result);
+          return;
+        }
+
+        // Website Performance Intelligence (Agent 38)
+        if (method === "GET" && pathname === "/api/perf-intel/runs") {
+          const list = Array.from(perfIntelRuns.values())
+            .filter((r) => r.tenantId === tenantId)
+            .map((r) => r.result)
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+            .slice(0, 30);
+          sendJson(res, 200, { tenantId, total: list.length, runs: list });
+          return;
+        }
+
+        if (method === "POST" && pathname === "/api/perf-intel/analyze") {
+          const body = await readJsonBody(req);
+          const targetUrl = typeof body.targetUrl === "string" ? body.targetUrl.trim() : "";
+          const confirmed = body.confirmedAuthorized === true;
+          if (!targetUrl || !confirmed) {
+            sendJson(res, 400, { error: "targetUrl and confirmedAuthorized=true are required." });
+            return;
+          }
+          const cacheMode: CacheMode = body.cacheMode === "warm" ? "warm" : "cold";
+          const repetitions = typeof body.repetitions === "number" ? body.repetitions : 1;
+          const viewport =
+            body.viewport && typeof body.viewport === "object"
+              ? {
+                  width: Number((body.viewport as Record<string, unknown>).width ?? 1280),
+                  height: Number((body.viewport as Record<string, unknown>).height ?? 720),
+                }
+              : { width: 1280, height: 720 };
+          const baselineId = typeof body.baselineRunId === "string" ? body.baselineRunId : undefined;
+          const baselineEntry = baselineId ? perfIntelRuns.get(baselineId) : undefined;
+          const baselineRun = baselineEntry && baselineEntry.tenantId === tenantId ? baselineEntry.result : undefined;
+
+          const result = await new WebsitePerformanceIntelligenceAgent().run({
+            targetUrl,
+            authorization: { confirmed: true, scopeNote: `platform-perf-intel:${tenantId}` },
+            cacheMode,
+            repetitions,
+            viewport,
+            baselineRun,
+            options: { allowLoopbackForLocalTesting: allowLoopback, skipDnsLookup },
+          });
+          perfIntelRuns.set(result.runId, { tenantId, result });
+          auditLog.recordEvent({ tenantId, actorId: tenantId, action: "RUN_PERF_INTEL", resourceType: "run", resourceId: result.runId, outcome: result.runError ? "error" : "allowed", detail: `status=${result.overallStatus}` });
+          sendJson(res, result.runError ? 400 : 200, result);
+          return;
+        }
+
+        // AI Testing Assistant & Report Intelligence (Agent 39)
+        if (method === "GET" && pathname === "/api/assistant/conversations") {
+          const list = Array.from(conversations.values())
+            .filter((c) => c.tenantId === tenantId)
+            .map((c) => ({ id: c.id, messageCount: c.messages.length }));
+          sendJson(res, 200, { tenantId, conversations: list });
+          return;
+        }
+
+        if (method === "POST" && pathname === "/api/assistant/chat") {
+          const body = await readJsonBody(req);
+          const message = typeof body.message === "string" ? body.message : "";
+          const selectedRunId = typeof body.selectedRunId === "string" && body.selectedRunId.trim() ? body.selectedRunId.trim() : undefined;
+          const conversationId = typeof body.conversationId === "string" && body.conversationId.trim() ? body.conversationId.trim() : randomUUID();
+
+          // Convert tenant's real stored runs into grounded snapshots (strictly scoped!)
+          const snapshots: AssistantRunSnapshot[] = [];
+          for (const r of runs.values()) {
+            if (r.tenantId !== tenantId) continue;
+            snapshots.push({
+              runId: r.id,
+              tenantId: r.tenantId,
+              targetUrl: r.targetUrl,
+              status: r.status,
+              createdAt: r.createdAt,
+              durationMs: r.result?.durationMs,
+              releaseDecision: r.result?.releaseGate?.decision,
+              findings: (r.result?.report?.technicalFindings ?? []).slice(0, 20).map((f) => ({
+                id: f.id,
+                sourceAgent: f.sourceAgent,
+                title: f.title,
+                severity: f.severity,
+                verificationStatus: f.verificationStatus,
+                evidence: f.evidence,
+                remediation: f.remediation,
+                target: f.target,
+              })),
+            });
+          }
+          for (const p of perfIntelRuns.values()) {
+            if (p.tenantId !== tenantId) continue;
+            snapshots.push({
+              runId: p.result.runId,
+              tenantId: p.tenantId,
+              targetUrl: p.result.targetUrl,
+              status: p.result.overallStatus,
+              createdAt: p.result.startedAt,
+              durationMs: p.result.durationMs,
+              ttfbMs: p.result.summaryMetrics.medianTtfbMs,
+              lcpMs: p.result.summaryMetrics.medianLcpMs,
+              loadMs: p.result.summaryMetrics.medianLoadMs,
+              findings: p.result.findings.map((f) => ({
+                id: f.id,
+                sourceAgent: p.result.agent.id,
+                title: f.summary,
+                severity: f.severity,
+                verificationStatus: f.label,
+                evidence: `${f.measuredValue}${f.unit}`,
+                remediation: f.recommendations[0],
+                target: f.affectedTarget,
+              })),
+            });
+          }
+
+          const reply = await new AITestingAssistantAgent().run({
+            conversationId,
+            tenantId,
+            message,
+            selectedRunId,
+            targetUrl: typeof body.targetUrl === "string" ? body.targetUrl : undefined,
+            availableRuns: snapshots,
+          });
+
+          const existingConv = conversations.get(conversationId);
+          if (existingConv && existingConv.tenantId === tenantId) {
+            existingConv.messages.push(
+              { role: "user", content: message.slice(0, 1000), at: new Date().toISOString() },
+              { role: "assistant", content: reply.answer, at: new Date().toISOString() }
+            );
+          } else if (!existingConv) {
+            conversations.set(conversationId, {
+              tenantId,
+              id: conversationId,
+              messages: [
+                { role: "user", content: message.slice(0, 1000), at: new Date().toISOString() },
+                { role: "assistant", content: reply.answer, at: new Date().toISOString() },
+              ],
+            });
+          }
+
+          sendJson(res, reply.runError ? 400 : 200, reply);
           return;
         }
 

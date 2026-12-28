@@ -1,19 +1,20 @@
-name: CI — Full Platform (37 Agents)
+name: CI — Full Platform (39 Agents)
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    name: Typecheck, Build & Test
+    name: Typecheck, Build, Security Audit & Full Test Suite
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       BROWSER_CHANNEL: chrome
       BROWSER_HEADLESS: "true"
@@ -28,7 +29,7 @@ jobs:
           node-version: "22"
           cache: npm
 
-      - name: Install dependencies
+      - name: Install dependencies cleanly
         run: npm ci
 
       - name: Ensure Google Chrome is available
@@ -38,11 +39,24 @@ jobs:
             echo "BROWSER_CHANNEL=" >> "$GITHUB_ENV"
           fi
 
+      - name: Dependency vulnerability check (informational)
+        run: npm audit --audit-level=high || echo "::warning::Review npm audit findings"
+
       - name: Typecheck
         run: npm run typecheck
 
       - name: Build
         run: npm run build
 
-      - name: Run all automated agent tests
+      - name: Run full automated test suite (Agents 1-39 + SaaS Platform)
         run: npm test
+
+      - name: Publish CI summary
+        if: always()
+        run: |
+          {
+            echo "### AI Quality Engineering Platform — CI Summary"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Branch/Ref: \`${GITHUB_REF}\`"
+            echo "- Checks: Typecheck, Build, Dependency Audit, Agents 1–39, SQL Migration Lint, Performance Intel, Assistant Eval, SaaS API"
+          } >> "$GITHUB_STEP_SUMMARY"

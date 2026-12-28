@@ -5,13 +5,20 @@
 import { randomUUID } from "node:crypto";
 import { redactSecrets, sanitizeText } from "../../../agents/browser-testing/src/index.js";
 import { listAll37PlatformAgents } from "../../../agents/unified-coordinator/src/extended-registry.js";
+import { WEBSITE_PERF_INTEL_DESCRIPTOR } from "../../../agents/website-performance-intel/src/index.js";
+import { AI_TESTING_ASSISTANT_DESCRIPTOR } from "../../../agents/testing-assistant/src/index.js";
 import type { AgentHealthStatus, AuditEvent, CostRecord } from "../../contracts/src/index.js";
 
 const EXTERNAL_SERVICE_SLOTS = new Set([4, 27, 30, 32, 35, 36]);
 
 export function checkAll37AgentsHealth(): AgentHealthStatus[] {
   const checkedAt = new Date().toISOString();
-  return listAll37PlatformAgents().map((d) => ({
+  const all = [
+    ...listAll37PlatformAgents(),
+    WEBSITE_PERF_INTEL_DESCRIPTOR,
+    AI_TESTING_ASSISTANT_DESCRIPTOR,
+  ];
+  return all.map((d) => ({
     agentId: d.id,
     name: d.name,
     slot: d.slot,
@@ -25,7 +32,11 @@ export function checkAll37AgentsHealth(): AgentHealthStatus[] {
           ? "HTTP/mock adapters ready; live Gemini requires GEMINI_API_KEY."
           : d.slot === 27
             ? "Webhook HMAC verification ready; live PR posting requires GitHub token."
-            : "Ready (deterministic local execution).",
+            : d.slot === 38
+              ? "Real Playwright Chromium instrumentation ready."
+              : d.slot === 39
+                ? "Deterministic grounded retrieval ready; optional LLM disabled by default."
+                : "Ready (deterministic local execution).",
   }));
 }
 

@@ -42,7 +42,9 @@
     <h1>AI Quality Engineering Platform</h1>
     <nav>
       <button class="active" data-tab="overview">Overview &amp; New Scan</button>
-      <button data-tab="agents">37-Agent Registry</button>
+      <button data-tab="agents">Agent Registry</button>
+      <button data-tab="perf-intel">Website Performance Analyzer</button>
+      <button data-tab="assistant">AI Testing Assistant</button>
       <button data-tab="runs">Run History &amp; Reports</button>
       <button data-tab="datasets">Datasets</button>
       <button data-tab="audit">Audit Log</button>
@@ -75,6 +77,36 @@
       <div class="card">
         <div class="row"><div><h2 style="margin:0;font-size:16px">37-Agent Registry &amp; Live Health</h2></div><div><input id="agent-search" type="text" placeholder="Filter agents by name or ID..." /></div></div>
         <table><thead><tr><th>Slot</th><th>Agent ID</th><th>Name</th><th>Status</th><th>Notes</th></tr></thead><tbody id="agents-tbody"></tbody></table>
+      </div>
+    </section>
+
+    <section id="tab-perf-intel" class="section">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">Website Performance Analyzer (Agent 38)</h2>
+        <p class="muted">Real Playwright Chromium Navigation Timing (DNS, TCP, TLS, TTFB, DCL, Load), FCP/LCP/CLS, long-task blocking, slow/repeated/failed resources, and evidence-based bottleneck diagnosis.</p>
+        <div class="row">
+          <div><label for="pi-url">Target Website URL</label><input id="pi-url" type="url" placeholder="https://example.com" /></div>
+          <div><label for="pi-cache">Cache Mode</label><select id="pi-cache"><option value="cold">Cold cache</option><option value="warm">Warm cache</option></select></div>
+          <div><label for="pi-reps">Repetitions (1-5)</label><input id="pi-reps" type="number" value="1" min="1" max="5" /></div>
+          <div style="flex:0 0 auto"><button id="btn-run-pi" class="btn">Analyze Performance</button></div>
+        </div>
+        <label style="margin-top:8px;display:flex;align-items:center;gap:8px"><input id="pi-confirm" type="checkbox" /> I confirm I own or am authorized to test this target.</label>
+        <div id="pi-error" class="err"></div>
+        <pre id="pi-output" style="display:none;margin-top:12px"></pre>
+      </div>
+    </section>
+
+    <section id="tab-assistant" class="section">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">AI Testing Assistant (Agent 39)</h2>
+        <p class="muted">Evidence-grounded report intelligence, guided troubleshooting, and validated test planning. Never invents unrecorded results.</p>
+        <div class="row">
+          <div><label for="as-run-id">Optional Run ID context</label><input id="as-run-id" type="text" placeholder="Leave blank for latest tenant run" /></div>
+          <div style="flex:2 1 320px"><label for="as-msg">Ask a question or request a test plan</label><input id="as-msg" type="text" placeholder="Why did my latest run fail? / Which finding should I fix first?" /></div>
+          <div style="flex:0 0 auto"><button id="btn-ask-as" class="btn">Ask Assistant</button></div>
+        </div>
+        <div id="as-error" class="err"></div>
+        <pre id="as-output" style="display:none;margin-top:12px"></pre>
       </div>
     </section>
 
@@ -257,6 +289,43 @@
       });
       if (!res.ok) { el("ds-error").textContent = "Registration failed."; return; }
       loadDatasets();
+    });
+
+    el("btn-run-pi").addEventListener("click", async () => {
+      el("pi-error").textContent = "";
+      el("pi-output").style.display = "none";
+      const targetUrl = el("pi-url").value.trim();
+      const confirmedAuthorized = el("pi-confirm").checked;
+      if (!targetUrl || !confirmedAuthorized) { el("pi-error").textContent = "Enter URL and confirm authorization."; return; }
+      el("btn-run-pi").disabled = true;
+      try {
+        const res = await fetch("/api/perf-intel/analyze", {
+          method: "POST", headers: headers(),
+          body: JSON.stringify({ targetUrl, confirmedAuthorized, cacheMode: el("pi-cache").value, repetitions: Number(el("pi-reps").value || 1) }),
+        });
+        const data = await res.json();
+        if (!res.ok) { el("pi-error").textContent = (data.runError && data.runError.message) || data.error || "Analysis failed."; return; }
+        el("pi-output").style.display = "block";
+        el("pi-output").textContent = JSON.stringify({ status: data.overallStatus, summaryMetrics: data.summaryMetrics, findings: data.findings, limitations: data.limitations }, null, 2);
+      } finally { el("btn-run-pi").disabled = false; }
+    });
+
+    el("btn-ask-as").addEventListener("click", async () => {
+      el("as-error").textContent = "";
+      el("as-output").style.display = "none";
+      const message = el("as-msg").value.trim();
+      if (!message) { el("as-error").textContent = "Enter a question."; return; }
+      el("btn-ask-as").disabled = true;
+      try {
+        const res = await fetch("/api/assistant/chat", {
+          method: "POST", headers: headers(),
+          body: JSON.stringify({ message, selectedRunId: el("as-run-id").value.trim() || undefined }),
+        });
+        const data = await res.json();
+        if (!res.ok) { el("as-error").textContent = data.error || "Assistant request failed."; return; }
+        el("as-output").style.display = "block";
+        el("as-output").textContent = data.answer + (data.citations && data.citations.length ? "\n\nCitations: " + data.citations.map((c) => "[" + c.type + ":" + c.id + "]").join(", ") : "");
+      } finally { el("btn-ask-as").disabled = false; }
     });
 
     function refreshAll() { loadAgents(); loadRuns(); loadDatasets(); loadAudit(); }

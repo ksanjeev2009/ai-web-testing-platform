@@ -66,9 +66,9 @@ after(async () => {
 });
 
 describe("AI Quality Engineering Platform — SaaS Foundation", () => {
-  it("reports health across all 37 registered agents", () => {
+  it("reports health across all 39 registered agents", () => {
     const health = checkAll37AgentsHealth();
-    assert.equal(health.length, 37);
+    assert.equal(health.length, 39);
     assert.ok(health.every((h) => h.available));
   });
 
@@ -194,6 +194,15 @@ describe("AI Quality Engineering Platform — SaaS Foundation", () => {
     assert.equal(lint.overallStatus, "PASS", `Migration lint failed: ${JSON.stringify(lint.issues)}`);
     assert.ok(sql.includes("ENABLE ROW LEVEL SECURITY"));
 
+    const sql2 = await readFile(path.resolve(process.cwd(), "supabase/migrations/0002_perf_intel_and_assistant.sql"), "utf8");
+    const lint2 = await new DbMigrationLinterAgent().run({
+      authorization: { confirmed: true },
+      filename: "0002_perf_intel_and_assistant.sql",
+      sql: sql2,
+    });
+    assert.equal(lint2.overallStatus, "PASS", `Migration 0002 lint failed: ${JSON.stringify(lint2.issues)}`);
+    assert.ok(sql2.includes("ENABLE ROW LEVEL SECURITY"));
+
     const supa = new SupabaseRunStore({ tenantId: "t1", supabaseUrl: "", serviceRoleKey: "" });
     await assert.rejects(() => supa.getRun("r1"), /SUPABASE_NOT_CONFIGURED/);
   });
@@ -205,7 +214,7 @@ describe("AI Quality Engineering Platform — SaaS Foundation", () => {
 
     const health = await fetch(`${api.url}/api/health`);
     assert.equal(health.status, 200);
-    assert.equal(((await health.json()) as { totalAgents: number }).totalAgents, 37);
+    assert.equal(((await health.json()) as { totalAgents: number }).totalAgents, 39);
 
     // Unauthorized request denied
     const unauth = await fetch(`${api.url}/api/agents`);
@@ -214,7 +223,7 @@ describe("AI Quality Engineering Platform — SaaS Foundation", () => {
     const authHeaders = { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", "X-Tenant-Id": "alpha" };
     const agentsRes = await fetch(`${api.url}/api/agents`, { headers: authHeaders });
     assert.equal(agentsRes.status, 200);
-    assert.equal(((await agentsRes.json()) as { total: number }).total, 37);
+    assert.equal(((await agentsRes.json()) as { total: number }).total, 39);
 
     // Register dataset for tenant alpha
     const dsRes = await fetch(`${api.url}/api/datasets`, {
@@ -264,6 +273,26 @@ describe("AI Quality Engineering Platform — SaaS Foundation", () => {
     });
     assert.equal(imgRes.status, 200);
     assert.equal(((await imgRes.json()) as { overallStatus: string }).overallStatus, "PASS");
+
+    // Assistant API endpoint grounded in the real completed scan above
+    const asRes = await fetch(`${api.url}/api/assistant/chat`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ message: "Which finding should I fix first?", selectedRunId: runId }),
+    });
+    assert.equal(asRes.status, 200);
+    const asData = (await asRes.json()) as { answer: string; citations: Array<{ id: string }> };
+    assert.ok(asData.citations.some((c) => c.id === runId));
+
+    // Cross-tenant assistant query MUST NOT reveal alpha's runId
+    const asCross = await fetch(`${api.url}/api/assistant/chat`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", "X-Tenant-Id": "beta" },
+      body: JSON.stringify({ message: "Explain that run", selectedRunId: runId }),
+    });
+    assert.equal(asCross.status, 200);
+    const asCrossData = (await asCross.json()) as { missingInformation: string[] };
+    assert.ok(asCrossData.missingInformation.length >= 1);
 
     // Verify audit log redacts secrets
     const log = new PlatformAuditLog();

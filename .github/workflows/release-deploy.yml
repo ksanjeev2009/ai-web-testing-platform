@@ -1,0 +1,72 @@
+name: CD — Gated Release & Post-Deploy Smoke Check
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment (staging or production)"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+      smoke_url:
+        description: "Optional deployed base URL for post-deploy /api/health smoke check"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pre_release_gate:
+    name: Pre-Release Validation Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BROWSER_CHANNEL: chrome
+      BROWSER_HEADLESS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            npx playwright-core install --with-deps chromium
+            echo "BROWSER_CHANNEL=" >> "$GITHUB_ENV"
+          fi
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  smoke_and_record:
+    name: Deployment Status & Smoke Check
+    needs: pre_release_gate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'staging' }}
+    steps:
+      - name: Run post-deploy health smoke check (when URL supplied)
+        env:
+          SMOKE_URL: ${{ inputs.smoke_url }}
+        run: |
+          if [ -z "$SMOKE_URL" ]; then
+            echo "No smoke_url supplied; skipping remote HTTP probe. Configure hosting deploy secrets (e.g. VERCEL_TOKEN/DEPLOY_HOOK_URL) to enable automated promotion."
+            exit 0
+          fi
+          curl -fsSL --max-time 15 "${SMOKE_URL%/}/api/health" | tee health.json
+          echo "Post-deploy smoke check passed for ${SMOKE_URL}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record release metadata
+        run: |
+          {
+            echo "### Release Gate Summary"
+            echo "- Environment: \`${{ inputs.environment || 'staging' }}\`"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Rollback guidance: Redeploy previous known-good tag; use expand-and-contract SQL migrations (never destructively reverse customer data)."
+          } >> "$GITHUB_STEP_SUMMARY"
