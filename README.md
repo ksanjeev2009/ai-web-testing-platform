@@ -38,7 +38,8 @@ npm run agent:code -- --root . --authorized --config agents/code-analysis/exampl
 npm run agent:qa -- --config agents/bug-verification/examples/sample-bug-findings.json
 npm run agent:report -- --config agents/reporting/examples/sample-report-input.json --format md
 npm run agent:orchestrator -- --list-agents
-npm run agent:unified -- --list-agents
+npm run scan:website -- --url https://example.com --authorized
+npm run platform:server   # Launches SaaS Control Plane API + Dashboard at http://127.0.0.1:4100
 ```
 
 See:
@@ -52,3 +53,5 @@ See:
 - [agents/bug-verification/README.md](./agents/bug-verification/README.md) — Agent 8 documentation
 - [agents/reporting/README.md](./agents/reporting/README.md) — Agent 9 documentation
 - [agents/orchestrator/README.md](./agents/orchestrator/README.md) — Agent 10 documentation
+- [docs/PLATFORM_AUDIT.md](./docs/PLATFORM_AUDIT.md) — Honest 37-agent audit & architecture map
+- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Local ops, Supabase migration & deployment guide

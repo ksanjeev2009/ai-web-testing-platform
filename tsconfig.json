@@ -18,7 +18,8 @@
     "isolatedModules": true
   },
   "include": [
-    "agents/**/*.ts"
+    "agents/**/*.ts",
+    "platform/**/*.ts"
   ],
   "exclude": [
     "node_modules",

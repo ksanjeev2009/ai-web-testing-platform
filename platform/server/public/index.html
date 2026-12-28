@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Quality Engineering Platform</title>
+  <style>
+    :root { --bg: #0b1020; --panel: #131a2e; --border: #24304f; --text: #e8ecf7; --muted: #98a6c7; --accent: #5b8cff; --pass: #2ecc71; --fail: #ff5d6c; --warn: #f5b041; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--border); gap: 12px; }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    nav button { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    nav button.active, nav button:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+    main { max-width: 1180px; margin: 24px auto; padding: 0 20px 60px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    input[type=text], input[type=url], input[type=number], select { width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0e1426; color: var(--text); font-size: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    .row > div { flex: 1 1 200px; }
+    .btn { background: var(--accent); color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge.PASS, .badge.COMPLETED, .badge.GO { background: rgba(46,204,113,0.18); color: var(--pass); }
+    .badge.FAIL, .badge.FAILED, .badge.NO_GO { background: rgba(255,93,108,0.18); color: var(--fail); }
+    .badge.RUNNING, .badge.QUEUED, .badge.SKIPPED, .badge.CONDITIONAL_GO { background: rgba(245,176,65,0.18); color: var(--warn); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .err { color: var(--fail); font-size: 13px; margin-top: 8px; }
+    pre { background: #0a0f1f; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 12px; color: #cfe0ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI Quality Engineering Platform</h1>
+    <nav>
+      <button class="active" data-tab="overview">Overview &amp; New Scan</button>
+      <button data-tab="agents">37-Agent Registry</button>
+      <button data-tab="runs">Run History &amp; Reports</button>
+      <button data-tab="datasets">Datasets</button>
+      <button data-tab="audit">Audit Log</button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-overview" class="section active">
+      <div class="grid">
+        <div class="card"><div class="muted">Registered Agents</div><div class="kpi" id="kpi-agents">—</div></div>
+        <div class="card"><div class="muted">Total Runs (Tenant)</div><div class="kpi" id="kpi-runs">—</div></div>
+        <div class="card"><div class="muted">Registered Datasets</div><div class="kpi" id="kpi-datasets">—</div></div>
+        <div class="card"><div class="muted">Estimated AI Cost</div><div class="kpi" id="kpi-cost">$0</div></div>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">Launch Real Multi-Agent Website Scan</h2>
+        <p class="muted">Runs Playwright rendered-DOM pass + Security, Performance, Accessibility, SEO, Broken Links, CSS, Error Logs, Mobile Viewport, Transport, Cache, QA Verification, Report, and Release Gate.</p>
+        <div class="row">
+          <div><label for="scan-url">Target Website URL</label><input id="scan-url" type="url" placeholder="https://example.com" /></div>
+          <div><label for="scan-auth-token">Optional API Token (if server requires)</label><input id="scan-auth-token" type="text" placeholder="Bearer token (stored in memory only)" /></div>
+          <div style="flex:0 0 auto"><button id="btn-start-scan" class="btn">Run Scan</button></div>
+        </div>
+        <label style="margin-top:10px;display:flex;align-items:center;gap:8px"><input id="scan-confirm" type="checkbox" /> I confirm I own or am explicitly authorized to test this target.</label>
+        <div id="scan-status" class="muted" style="margin-top:10px"></div>
+        <div id="scan-error" class="err"></div>
+        <div id="scan-output" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <section id="tab-agents" class="section">
+      <div class="card">
+        <div class="row"><div><h2 style="margin:0;font-size:16px">37-Agent Registry &amp; Live Health</h2></div><div><input id="agent-search" type="text" placeholder="Filter agents by name or ID..." /></div></div>
+        <table><thead><tr><th>Slot</th><th>Agent ID</th><th>Name</th><th>Status</th><th>Notes</th></tr></thead><tbody id="agents-tbody"></tbody></table>
+      </div>
+    </section>
+
+    <section id="tab-runs" class="section">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">Test Run History</h2>
+        <table><thead><tr><th>Run ID</th><th>Target</th><th>Status</th><th>Created</th><th>Action</th></tr></thead><tbody id="runs-tbody"></tbody></table>
+        <pre id="report-preview" style="display:none;margin-top:14px"></pre>
+      </div>
+    </section>
+
+    <section id="tab-datasets" class="section">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">Remote Dataset Registry</h2>
+        <div class="row">
+          <div><label for="ds-id">Dataset ID (e.g. huggingface repo)</label><input id="ds-id" type="text" placeholder="org/dataset-name" /></div>
+          <div><label for="ds-licence">Licence</label><input id="ds-licence" type="text" placeholder="MIT / Apache-2.0" /></div>
+          <div><label for="ds-limit">Sample Limit (max 500)</label><input id="ds-limit" type="number" value="10" min="1" max="500" /></div>
+          <div style="flex:0 0 auto"><button id="btn-register-ds" class="btn">Register</button></div>
+        </div>
+        <label style="margin-top:8px;display:flex;align-items:center;gap:8px"><input id="ds-approved" type="checkbox" /> Licence verified and approved for evaluation use.</label>
+        <div id="ds-error" class="err"></div>
+        <table><thead><tr><th>Provider</th><th>Dataset</th><th>Licence</th><th>Limit</th><th>Status</th></tr></thead><tbody id="ds-tbody"></tbody></table>
+      </div>
+    </section>
+
+    <section id="tab-audit" class="section">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">Audit Log (Tenant-Scoped)</h2>
+        <table><thead><tr><th>Time</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Detail</th></tr></thead><tbody id="audit-tbody"></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    let allAgents = [];
+    function headers() {
+      const h = { "Content-Type": "application/json" };
+      const t = el("scan-auth-token").value.trim();
+      if (t) h["Authorization"] = "Bearer " + t;
+      return h;
+    }
+    function td(text) { const c = document.createElement("td"); c.textContent = text == null ? "" : String(text); return c; }
+    function badge(text) { const s = document.createElement("span"); s.className = "badge " + text; s.textContent = text; return s; }
+
+    document.querySelectorAll("nav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
+        btn.classList.add("active");
+        el("tab-" + btn.dataset.tab).classList.add("active");
+        refreshAll();
+      });
+    });
+
+    async function loadAgents() {
+      const res = await fetch("/api/agents", { headers: headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      allAgents = data.agents || [];
+      el("kpi-agents").textContent = String(allAgents.length);
+      renderAgents();
+    }
+    function renderAgents() {
+      const q = el("agent-search").value.toLowerCase();
+      const tb = el("agents-tbody");
+      tb.innerHTML = "";
+      for (const a of allAgents.filter((x) => x.agentId.toLowerCase().includes(q) || x.name.toLowerCase().includes(q))) {
+        const tr = document.createElement("tr");
+        tr.append(td(a.slot), td(a.agentId), td(a.name));
+        const st = document.createElement("td"); st.append(badge(a.available ? "PASS" : "SKIPPED")); tr.append(st);
+        tr.append(td(a.note));
+        tb.append(tr);
+      }
+    }
+    el("agent-search").addEventListener("input", renderAgents);
+
+    async function loadRuns() {
+      const res = await fetch("/api/runs", { headers: headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      el("kpi-runs").textContent = String(data.total || 0);
+      const tb = el("runs-tbody"); tb.innerHTML = "";
+      for (const r of data.runs || []) {
+        const tr = document.createElement("tr");
+        tr.append(td(r.id.slice(0, 8)), td(r.targetUrl));
+        const st = document.createElement("td"); st.append(badge(r.status)); tr.append(st);
+        tr.append(td(r.createdAt));
+        const act = document.createElement("td");
+        if (r.status === "COMPLETED") {
+          const b = document.createElement("button"); b.className = "btn"; b.style.padding = "4px 10px"; b.textContent = "View MD";
+          b.addEventListener("click", async () => {
+            const mr = await fetch("/api/runs/" + r.id + "/report.md", { headers: headers() });
+            el("report-preview").style.display = "block";
+            el("report-preview").textContent = mr.ok ? await mr.text() : "Report unavailable.";
+          });
+          act.append(b);
+        }
+        tr.append(act);
+        tb.append(tr);
+      }
+    }
+
+    async function loadDatasets() {
+      const res = await fetch("/api/datasets", { headers: headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = data.datasets || [];
+      el("kpi-datasets").textContent = String(list.length);
+      const tb = el("ds-tbody"); tb.innerHTML = "";
+      for (const d of list) {
+        const tr = document.createElement("tr");
+        tr.append(td(d.providerId), td(d.datasetId), td(d.licence), td(d.sampleLimit), td(d.status));
+        tb.append(tr);
+      }
+    }
+
+    async function loadAudit() {
+      const res = await fetch("/api/audit", { headers: headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      el("kpi-cost").textContent = "$" + ((data.costs && data.costs.totalUsd) || 0);
+      const tb = el("audit-tbody"); tb.innerHTML = "";
+      for (const e of data.events || []) {
+        const tr = document.createElement("tr");
+        tr.append(td(e.timestamp), td(e.action), td(e.resourceId), td(e.outcome), td(e.detail));
+        tb.append(tr);
+      }
+    }
+
+    el("btn-start-scan").addEventListener("click", async () => {
+      el("scan-error").textContent = "";
+      el("scan-output").innerHTML = "";
+      const targetUrl = el("scan-url").value.trim();
+      const confirmedAuthorized = el("scan-confirm").checked;
+      if (!targetUrl || !confirmedAuthorized) {
+        el("scan-error").textContent = "Enter a valid URL and confirm authorization first.";
+        return;
+      }
+      el("btn-start-scan").disabled = true;
+      try {
+        const res = await fetch("/api/scans", { method: "POST", headers: headers(), body: JSON.stringify({ targetUrl, confirmedAuthorized }) });
+        const data = await res.json();
+        if (!res.ok) { el("scan-error").textContent = data.error || "Scan failed to start."; return; }
+        el("scan-status").textContent = "Run " + data.runId + " queued...";
+        const poll = setInterval(async () => {
+          const pr = await fetch("/api/runs/" + data.runId, { headers: headers() });
+          if (!pr.ok) return;
+          const run = await pr.json();
+          el("scan-status").textContent = "Run " + run.id.slice(0, 8) + ": " + run.status;
+          if (run.status === "COMPLETED" || run.status === "FAILED" || run.status === "CANCELLED") {
+            clearInterval(poll);
+            el("btn-start-scan").disabled = false;
+            if (run.result && run.result.releaseGate) {
+              const b = badge(run.result.releaseGate.decision);
+              el("scan-output").textContent = "Release Gate: ";
+              el("scan-output").append(b);
+            } else if (run.error || (run.result && run.result.runError)) {
+              el("scan-error").textContent = run.error || run.result.runError.message;
+            }
+            refreshAll();
+          }
+        }, 1200);
+      } finally {
+        if (!el("scan-status").textContent.includes("queued")) el("btn-start-scan").disabled = false;
+      }
+    });
+
+    el("btn-register-ds").addEventListener("click", async () => {
+      el("ds-error").textContent = "";
+      const datasetId = el("ds-id").value.trim();
+      const licence = el("ds-licence").value.trim() || "unknown";
+      const sampleLimit = Number(el("ds-limit").value || 10);
+      const licenceApproved = el("ds-approved").checked;
+      if (!datasetId) { el("ds-error").textContent = "Dataset ID required."; return; }
+      const res = await fetch("/api/datasets", {
+        method: "POST", headers: headers(),
+        body: JSON.stringify({ providerId: "huggingface", datasetId, licence, licenceApproved, sampleLimit, sourceUri: "https://huggingface.co/datasets/" + datasetId }),
+      });
+      if (!res.ok) { el("ds-error").textContent = "Registration failed."; return; }
+      loadDatasets();
+    });
+
+    function refreshAll() { loadAgents(); loadRuns(); loadDatasets(); loadAudit(); }
+    refreshAll();
+  </script>
+</body>
+</html>
