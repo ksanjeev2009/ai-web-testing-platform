@@ -20,6 +20,7 @@ export interface RegisterArtifactInput {
 
 export class EvidenceArtifactStore {
   private readonly artifacts = new Map<string, EvidenceArtifact>();
+  private readonly contents = new Map<string, Buffer>();
   private readonly maxBytesPerArtifact: number;
 
   constructor(options?: { maxBytesPerArtifact?: number }) {
@@ -51,6 +52,7 @@ export class EvidenceArtifactStore {
       createdAt: createdAt.toISOString(),
     };
     this.artifacts.set(record.id, record);
+    this.contents.set(record.id, buf);
     return record;
   }
 
@@ -60,6 +62,14 @@ export class EvidenceArtifactStore {
     if (rec.tenantId !== tenantId) return undefined; // Strict cross-tenant isolation
     if (Date.parse(rec.expiresAt) <= nowMs) return undefined;
     return rec;
+  }
+
+  getContentForTenant(id: string, tenantId: string, nowMs = Date.now()): { artifact: EvidenceArtifact; content: Buffer } | undefined {
+    const artifact = this.getForTenant(id, tenantId, nowMs);
+    if (!artifact) return undefined;
+    const content = this.contents.get(id);
+    if (!content) return undefined;
+    return { artifact, content };
   }
 
   listForRun(runId: string, tenantId: string, nowMs = Date.now()): EvidenceArtifact[] {
@@ -73,6 +83,7 @@ export class EvidenceArtifactStore {
     for (const [id, rec] of this.artifacts.entries()) {
       if (Date.parse(rec.expiresAt) <= nowMs) {
         this.artifacts.delete(id);
+        this.contents.delete(id);
         removed += 1;
       }
     }

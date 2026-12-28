@@ -129,3 +129,77 @@ export function verifyAssistantGrounding(
     groundingAccuracy: ratio(citedKnownIds.length, total),
   };
 }
+
+export interface ExecutionEvidenceClaim {
+  runId: string;
+  source: "real_executor" | "ai_plan" | "ai_recommendation";
+  claimedStatus: "queued" | "running" | "passed" | "failed" | "blocked" | "cancelled" | "timed_out" | "inconclusive";
+  executed: boolean;
+  startedAt?: string;
+  completedAt?: string;
+  assertionsExecuted: number;
+  assertionsFailed: number;
+  evidenceArtifactIds: readonly string[];
+}
+
+export interface EvidenceVerificationResult {
+  valid: boolean;
+  reasons: string[];
+  recommendedStatus: ExecutionEvidenceClaim["claimedStatus"];
+}
+
+/**
+ * Independent verifier enforcing that no AI-generated plan or unverified run
+ * can ever be reported as "passed" without real executed assertions, valid
+ * timestamps, and linked evidence artifacts.
+ */
+export function verifyExecutionEvidenceConsistency(
+  claim: ExecutionEvidenceClaim,
+  availableArtifactIds: ReadonlySet<string>
+): EvidenceVerificationResult {
+  const reasons: string[] = [];
+
+  if (claim.source !== "real_executor" && claim.claimedStatus === "passed") {
+    reasons.push(`Source "${claim.source}" cannot be reported as "passed" without real tool execution.`);
+  }
+  if (claim.claimedStatus === "passed" && !claim.executed) {
+    reasons.push("Claimed status is 'passed' but executed=false.");
+  }
+  if (claim.claimedStatus === "passed") {
+    if (!claim.startedAt || !claim.completedAt) {
+      reasons.push("Missing startedAt or completedAt timestamps for passed execution.");
+    } else {
+      const s = Date.parse(claim.startedAt);
+      const c = Date.parse(claim.completedAt);
+      if (!Number.isFinite(s) || !Number.isFinite(c) || c < s) {
+        reasons.push("Invalid timestamp ordering (completedAt must be >= startedAt).");
+      }
+    }
+    if (claim.assertionsExecuted < 1) {
+      reasons.push("Passed claim requires at least 1 executed assertion.");
+    }
+    if (claim.assertionsFailed > 0) {
+      reasons.push(`Claimed status is 'passed' while assertionsFailed=${claim.assertionsFailed}.`);
+    }
+    const matchingArtifacts = claim.evidenceArtifactIds.filter((id) => availableArtifactIds.has(id));
+    if (matchingArtifacts.length === 0) {
+      reasons.push("No stored evidence artifact linked to passed execution.");
+    }
+  }
+  for (const id of claim.evidenceArtifactIds) {
+    if (!availableArtifactIds.has(id)) {
+      reasons.push(`Referenced evidence artifact "${id}" does not exist in store.`);
+    }
+  }
+
+  return {
+    valid: reasons.length === 0,
+    reasons,
+    recommendedStatus:
+      reasons.length === 0
+        ? claim.claimedStatus
+        : claim.claimedStatus === "passed"
+          ? "inconclusive"
+          : claim.claimedStatus,
+  };
+}
