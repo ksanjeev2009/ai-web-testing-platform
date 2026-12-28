@@ -50,7 +50,9 @@
       <button role="tab" aria-selected="true" class="active" data-tab="overview">Overview &amp; New Scan</button>
       <button role="tab" aria-selected="false" data-tab="projects">Projects</button>
       <button role="tab" aria-selected="false" data-tab="agents">Agent Registry</button>
+      <button role="tab" aria-selected="false" data-tab="suites">Suite Runner</button>
       <button role="tab" aria-selected="false" data-tab="perf-intel">Performance Analyzer</button>
+      <button role="tab" aria-selected="false" data-tab="verify">Verification &amp; Baselines</button>
       <button role="tab" aria-selected="false" data-tab="assistant">AI Testing Assistant</button>
       <button role="tab" aria-selected="false" data-tab="runs">Run History &amp; Reports</button>
       <button role="tab" aria-selected="false" data-tab="datasets">Datasets</button>
@@ -72,6 +74,8 @@
       <div class="grid">
         <div class="card"><div class="muted">Registered Agents</div><div class="kpi" id="kpi-agents">—</div></div>
         <div class="card"><div class="muted">Total Runs (Tenant)</div><div class="kpi" id="kpi-runs">—</div></div>
+        <div class="card"><div class="muted">Suite Runs (Verified)</div><div class="kpi" id="kpi-suites">—</div></div>
+        <div class="card"><div class="muted">Approved Baselines</div><div class="kpi" id="kpi-baselines">—</div></div>
         <div class="card"><div class="muted">Registered Datasets</div><div class="kpi" id="kpi-datasets">—</div></div>
         <div class="card"><div class="muted">Estimated AI Cost</div><div class="kpi" id="kpi-cost">$0</div></div>
       </div>
@@ -99,7 +103,7 @@
           <div style="flex:0 0 auto"><button id="btn-create-proj" class="btn">Create Project</button></div>
         </div>
         <div id="proj-error" class="err" role="alert"></div>
-        <table><thead><tr><th>Name</th><th>Authorized Targets</th><th>Created</th></tr></thead><tbody id="proj-tbody"></tbody></table>
+        <table><thead><tr><th>Name</th><th>Authorized Targets</th><th>Created</th><th>Action</th></tr></thead><tbody id="proj-tbody"></tbody></table>
       </div>
     </section>
 
@@ -107,6 +111,22 @@
       <div class="card">
         <div class="row"><div><h2 style="margin:0;font-size:16px">39-Agent Registry &amp; Live Health</h2></div><div><label for="agent-search" style="display:none">Filter agents</label><input id="agent-search" type="text" placeholder="Filter agents by name or ID..." /></div></div>
         <table><thead><tr><th>Slot</th><th>Agent ID</th><th>Name</th><th>Version</th><th>Status</th><th>Notes</th></tr></thead><tbody id="agents-tbody"></tbody></table>
+      </div>
+    </section>
+
+    <section id="tab-suites" role="tabpanel" class="section">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">Real-World Suite Execution Engine</h2>
+        <p class="muted">Runs declarative Browser (Playwright), API, Performance (bounded HTTP), or Perf Intel suites with independent evidence verification. No arbitrary code execution allowed.</p>
+        <div class="row">
+          <div><label for="suite-name">Suite Name</label><input id="suite-name" type="text" placeholder="Smoke Check Suite" /></div>
+          <div><label for="suite-type">Suite Type</label><select id="suite-type"><option value="browser">Browser (Playwright)</option><option value="api">API (HTTP + JSON)</option><option value="performance">Performance (bounded)</option><option value="perf_intel">Perf Intel (Agent 38)</option></select></div>
+          <div style="flex:2 1 260px"><label for="suite-url">Target Website / API URL</label><input id="suite-url" type="url" placeholder="https://example.com" /></div>
+          <div style="flex:0 0 auto"><button id="btn-run-suite" class="btn">Execute Suite</button></div>
+        </div>
+        <label style="margin-top:8px;display:flex;align-items:center;gap:8px"><input id="suite-confirm" type="checkbox" /> I confirm I own or am explicitly authorized to test this target.</label>
+        <div id="suite-error" class="err" role="alert"></div>
+        <pre id="suite-output" style="display:none;margin-top:12px"></pre>
       </div>
     </section>
 
@@ -126,6 +146,15 @@
       </div>
     </section>
 
+    <section id="tab-verify" role="tabpanel" class="section">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:16px">Independent Verification &amp; Approved Baselines</h2>
+        <p class="muted">Separates raw client/server measurements, deterministic percentile math, approved baselines, and confirmed vs suspected bottlenecks. Only <code>verified_pass</code> runs can become baselines.</p>
+        <div id="verify-chart" style="margin:12px 0"></div>
+        <table><thead><tr><th>Workload</th><th>App Version</th><th>Env</th><th>Samples</th><th>Median</th><th>p95</th><th>Error Rate</th><th>Approved</th></tr></thead><tbody id="baselines-tbody"></tbody></table>
+      </div>
+    </section>
+
     <section id="tab-assistant" class="section">
       <div class="card">
         <h2 style="margin-top:0;font-size:16px">AI Testing Assistant (Agent 39)</h2>
@@ -142,7 +171,7 @@
 
     <section id="tab-runs" class="section">
       <div class="card">
-        <h2 style="margin-top:0;font-size:16px">Test Run History</h2>
+        <div class="row" style="margin-bottom:8px"><h2 style="margin:0;font-size:16px">Test Run History</h2><div style="flex:0 0 auto"><button id="btn-export-csv" class="btn-ghost">Export CSV</button></div></div>
         <table><thead><tr><th>Run ID</th><th>Target</th><th>Status</th><th>Created</th><th>Action</th></tr></thead><tbody id="runs-tbody"></tbody></table>
         <pre id="report-preview" style="display:none;margin-top:14px"></pre>
       </div>
@@ -211,6 +240,15 @@
       for (const p of list) {
         const tr = document.createElement("tr");
         tr.append(td(p.name), td((p.authorizedTargets || []).join(", ") || "—"), td(p.createdAt));
+        const act = document.createElement("td");
+        const bd = document.createElement("button"); bd.className = "btn-danger"; bd.textContent = "Delete";
+        bd.addEventListener("click", async () => {
+          if (!confirm("Delete project \"" + p.name + "\"?")) return;
+          const dr = await fetch("/api/projects/" + p.id, { method: "DELETE", headers: headers() });
+          if (!dr.ok) { const e = await dr.json().catch(() => ({})); el("proj-error").textContent = e.error || "Delete denied."; return; }
+          loadProjects();
+        });
+        act.append(bd); tr.append(act);
         tb.append(tr);
       }
     }
@@ -230,7 +268,10 @@
       for (const a of allAgents.filter((x) => x.agentId.toLowerCase().includes(q) || x.name.toLowerCase().includes(q))) {
         const tr = document.createElement("tr");
         tr.append(td(a.slot), td(a.agentId), td(a.name), td(a.version || "1.0.0"));
-        const st = document.createElement("td"); st.append(badge(a.available ? "PASS" : "SKIPPED")); tr.append(st);
+        const st = document.createElement("td");
+        st.append(badge(a.requiresExternalService ? "CONDITIONAL_GO" : (a.available ? "PASS" : "SKIPPED")));
+        st.title = a.requiresExternalService ? "Requires external adapter/key for full mode" : "Deterministic local execution ready";
+        tr.append(st);
         tr.append(td(a.note));
         tb.append(tr);
       }
@@ -267,7 +308,14 @@
             el("report-preview").style.display = "block";
             el("report-preview").textContent = jr.ok ? JSON.stringify(await jr.json(), null, 2) : "JSON report unavailable.";
           });
-          act.append(b, bj);
+          const ba = document.createElement("button"); ba.className = "btn-ghost"; ba.textContent = "Artifacts";
+          ba.addEventListener("click", async () => {
+            const ar = await fetch("/api/runs/" + r.id + "/artifacts", { headers: headers() });
+            el("report-preview").style.display = "block";
+            el("report-preview").textContent = ar.ok ? JSON.stringify(await ar.json(), null, 2) : "Artifacts unavailable.";
+          });
+          const bd = document.createElement("a"); bd.className = "btn-ghost"; bd.style.textDecoration = "none"; bd.textContent = "DL .md"; bd.href = "/api/runs/" + r.id + "/report.md?download=1";
+          act.append(b, bj, ba, bd);
           if (list[i + 1] && list[i + 1].status === "COMPLETED") {
             const bc = document.createElement("button"); bc.className = "btn-ghost"; bc.textContent = "Compare Prev";
             bc.addEventListener("click", async () => {
@@ -411,6 +459,26 @@
       } finally { el("btn-ask-as").disabled = false; }
     });
 
+    el("btn-run-suite").addEventListener("click", async () => {
+      el("suite-error").textContent = "";
+      el("suite-output").style.display = "none";
+      const targetUrl = el("suite-url").value.trim();
+      const suiteName = el("suite-name").value.trim() || "Quick Suite";
+      const suiteType = el("suite-type").value;
+      const confirmedAuthorized = el("suite-confirm").checked;
+      if (!targetUrl || !confirmedAuthorized) { el("suite-error").textContent = "Enter a valid URL and confirm authorization."; return; }
+      const payload = { suiteName, suiteType, targetUrl, confirmedAuthorized };
+      if (suiteType === "api") payload.apiTestCases = [{ id: "smoke-get", name: "GET target root", description: "Checks HTTP 200", method: "GET", pathOrUrl: "/", expectedStatus: 200 }];
+      if (suiteType === "performance") payload.performanceTestCases = [{ id: "perf-smoke", name: "Single baseline", description: "Baseline GET", profile: "single-baseline", pathOrUrl: "/", sampleCount: 1 }];
+      el("btn-run-suite").disabled = true;
+      try {
+        const res = await fetch("/api/suites/execute", { method: "POST", headers: headers(), body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!res.ok) { el("suite-error").textContent = data.errorSummary || data.error || "Suite execution blocked/failed."; return; }
+        el("suite-output").style.display = "block";
+        el("suite-output").textContent = JSON.stringify({ runId: data.runId, state: data.state, executorAgentId: data.executorAgentId, assertionsExecuted: data.assertionsExecuted, assertionsPassed: data.assertionsPassed, assertionsFailed: data.assertionsFailed, evidenceVerification: data.evidenceVerification, artifactCount: (data.evidenceArtifacts || []).length }, null, 2);
+      } finally { el("btn-run-suite").disabled = false; }
+    });
     el("btn-cancel-scan").addEventListener("click", async () => {
       if (!activeRunId) return;
       await fetch("/api/runs/" + activeRunId + "/cancel", { method: "POST", headers: headers() });
@@ -429,7 +497,50 @@
     el("ctx-role").addEventListener("change", () => {
       el("live-status").textContent = "Role set to " + el("ctx-role").value;
     });
-    function refreshAll() { loadAgents(); loadProjects(); loadRuns(); loadDatasets(); loadAudit(); }
+    async function loadBaselines() {
+      const res = await fetch("/api/baselines", { headers: headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      const tb = el("baselines-tbody"); tb.innerHTML = "";
+      const list = data.baselines || [];
+      el("kpi-baselines").textContent = String(list.length);
+      if (!list.length) {
+        const tr = document.createElement("tr"); const c = document.createElement("td"); c.colSpan = 8; c.className = "empty"; c.textContent = "No approved baselines yet. Approve a verified_pass run via POST /api/baselines/approve."; tr.append(c); tb.append(tr);
+        el("verify-chart").innerHTML = "";
+        return;
+      }
+      const maxMs = Math.max(100, ...list.map((b) => (b.stats && (b.stats.p95Ms || b.stats.medianMs)) || 0));
+      const bars = list.slice(0, 6).map((b, i) => {
+        const val = (b.stats && b.stats.medianMs) || 0;
+        const w = Math.max(4, Math.round((val / maxMs) * 280));
+        const y = i * 28 + 10;
+        return '<text x="0" y="' + (y + 13) + '" fill="#98a6c7" font-size="11">' + String(b.workloadLabel).slice(0, 18).replace(/[<>]/g, "") + '</text><rect x="130" y="' + y + '" width="' + w + '" height="18" rx="4" fill="#5b8cff" /><text x="' + (136 + w) + '" y="' + (y + 13) + '" fill="#e8ecf7" font-size="11">' + val + 'ms</text>';
+      }).join("");
+      el("verify-chart").innerHTML = '<svg width="480" height="' + (Math.min(list.length, 6) * 28 + 12) + '" role="img" aria-label="Baseline median latency chart">' + bars + '</svg>';
+      for (const b of list) {
+        const tr = document.createElement("tr");
+        tr.append(td(b.workloadLabel), td(b.appVersion), td(b.environment), td(b.stats.sampleCount), td((b.stats.medianMs ?? "n/a") + (b.stats.medianMs != null ? "ms" : "")), td((b.stats.p95Ms ?? "n/a") + (b.stats.p95Ms != null ? "ms" : "")), td(Math.round((b.stats.errorRate || 0) * 100) + "%"), td(b.approvedBy));
+        tb.append(tr);
+      }
+    }
+    async function loadMetrics() {
+      const res = await fetch("/api/metrics", { headers: headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.counts) {
+        el("kpi-suites").textContent = String(data.counts.suiteRuns || 0);
+        el("kpi-baselines").textContent = String(data.counts.approvedBaselines || 0);
+      }
+    }
+    el("btn-export-csv").addEventListener("click", async () => {
+      const res = await fetch("/api/runs/export.csv", { headers: headers() });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "runs-export.csv"; a.click();
+      URL.revokeObjectURL(url);
+    });
+    function refreshAll() { loadAgents(); loadProjects(); loadRuns(); loadBaselines(); loadMetrics(); loadDatasets(); loadAudit(); }
     refreshAll();
   </script>
 </body>

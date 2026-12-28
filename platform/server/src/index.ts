@@ -28,6 +28,19 @@ import {
 } from "../../../agents/testing-assistant/src/index.js";
 import { DatasetRegistryService, HuggingFaceRemoteDatasetProvider } from "../../datasets/src/index.js";
 import { EvidenceArtifactStore } from "../../evidence/src/index.js";
+import { RealTestExecutionEngine, type SuiteExecutionResult, type ExecutionSuiteType } from "../../execution-engine/src/index.js";
+import {
+  BaselineRegistry,
+  auditAiFindingClaims,
+  auditExecutionRecord,
+  calculatePerformanceStats,
+  compareAgainstApprovedBaseline,
+  detectStructuredBottlenecks,
+  type AiFindingClaim,
+  type ExecutionAuditRecord,
+  type PerformanceSampleRecord,
+  type VerificationOutcome,
+} from "../../verification-intel/src/index.js";
 import { evaluateGeneratedImage } from "../../multimodal/src/index.js";
 import { PlatformAuditLog, checkAllAgentsHealth } from "../../observability/src/index.js";
 import {
@@ -74,15 +87,24 @@ export interface PlatformServerHandle {
   close: () => Promise<void>;
 }
 
-function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, {
+function sendJson(res: http.ServerResponse, status: number, body: unknown, correlationId?: string): void {
+  const hdrs: Record<string, string> = {
     "Content-Type": "application/json; charset=utf-8",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Cache-Control": "no-store",
-  });
+  };
+  if (correlationId) hdrs["X-Correlation-Id"] = correlationId;
+  res.writeHead(status, hdrs);
   res.end(JSON.stringify(body));
+}
+
+function csvSafeCell(value: unknown): string {
+  const raw = String(value ?? "");
+  // Prevent CSV/spreadsheet formula injection (=, +, -, @, tab, CR)
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
 }
 
 async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
@@ -205,6 +227,9 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
   let activePerfIntel = 0;
   const auditLog = new PlatformAuditLog();
   const evidenceStore = new EvidenceArtifactStore();
+  const executionEngine = new RealTestExecutionEngine(evidenceStore);
+  const suiteRuns = new Map<string, SuiteExecutionResult>();
+  const baselineRegistry = new BaselineRegistry();
   const datasetRegistry = options?.datasetRegistry ?? new DatasetRegistryService();
   if (!datasetRegistry.listProviders().includes("huggingface")) {
     datasetRegistry.registerProvider(new HuggingFaceRemoteDatasetProvider());
@@ -248,30 +273,80 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
       return;
     }
 
-    // All other /api routes enforce bearer token (when configured), tenant scoping, and mutating rate limits
+    // All other /api routes enforce bearer token (when configured), tenant scoping, correlation IDs, and mutating rate limits
     if (pathname.startsWith("/api/")) {
       const tenantId = getTenant(req);
       const userRole = getUserRole(req);
+      const rawCorr = String(req.headers["x-correlation-id"] ?? "").trim();
+      const correlationId = /^[a-zA-Z0-9._:-]{1,64}$/.test(rawCorr) ? rawCorr : randomUUID();
+      res.setHeader("X-Correlation-Id", correlationId);
       if (!authOk(req, apiToken)) {
-        auditLog.recordEvent({ tenantId, actorId: "anonymous", action: `${method} ${pathname}`, resourceType: "auth", resourceId: pathname, outcome: "denied", detail: "Missing or invalid bearer token" });
-        sendJson(res, 401, { error: "Unauthorized" });
+        auditLog.recordEvent({ tenantId, actorId: "anonymous", action: `${method} ${pathname}`, resourceType: "auth", resourceId: pathname, outcome: "denied", detail: "Missing or invalid bearer token", correlationId });
+        sendJson(res, 401, { error: "Unauthorized", code: "AUTH_REQUIRED", correlationId }, correlationId);
         return;
       }
 
-      if (method === "POST") {
+      if (method === "POST" || method === "DELETE") {
         const rate = limiter.allow(`${tenantId}:${pathname}`);
         if (!rate.ok) {
           res.writeHead(429, {
             "Content-Type": "application/json; charset=utf-8",
             "Retry-After": String(rate.retryAfterSec),
             "X-Content-Type-Options": "nosniff",
+            "X-Correlation-Id": correlationId,
           });
-          res.end(JSON.stringify({ error: "Rate limit exceeded. Retry later.", retryAfterSeconds: rate.retryAfterSec }));
+          res.end(JSON.stringify({ error: "Rate limit exceeded. Retry later.", code: "RATE_LIMITED", retryAfterSeconds: rate.retryAfterSec, correlationId }));
           return;
         }
       }
 
       try {
+        // Authenticated dependency health check (NEVER exposes secret values!)
+        if (method === "GET" && pathname === "/api/health/deps") {
+          sendJson(res, 200, {
+            ok: true,
+            correlationId,
+            environment: process.env.NODE_ENV ?? "development",
+            persistenceMode: process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? "supabase_configured_not_yet_wired_in_http_server" : "in_memory",
+            authConfigured: Boolean(apiToken),
+            loopbackTestingEnabled: allowLoopback,
+            aiProviderConfigured: Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
+            hfTokenConfigured: Boolean(process.env.HF_TOKEN),
+            registeredAgents: checkAllAgentsHealth().length,
+            note: "Reports boolean config presence only — never exposes secret values.",
+          }, correlationId);
+          return;
+        }
+
+        // Authenticated operational metrics (tenant-scoped counts + process uptime/RSS)
+        if (method === "GET" && pathname === "/api/metrics") {
+          const tenantRuns = Array.from(runs.values()).filter((r) => r.tenantId === tenantId);
+          const tenantSuites = Array.from(suiteRuns.values()).filter((s) => s.tenantId === tenantId);
+          const tenantBaselines = baselineRegistry.listForTenant(tenantId);
+          const tenantEvents = auditLog.listEventsForTenant(tenantId, 200);
+          sendJson(res, 200, {
+            correlationId,
+            tenantId,
+            uptimeSeconds: Math.round(process.uptime()),
+            memoryRssMb: Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10,
+            activeScans,
+            activePerfIntel,
+            counts: {
+              projects: Array.from(projects.values()).filter((p) => p.tenantId === tenantId).length,
+              runs: tenantRuns.length,
+              runsCompleted: tenantRuns.filter((r) => r.status === "COMPLETED").length,
+              runsFailed: tenantRuns.filter((r) => r.status === "FAILED").length,
+              runsCancelled: tenantRuns.filter((r) => r.status === "CANCELLED").length,
+              suiteRuns: tenantSuites.length,
+              suitePassed: tenantSuites.filter((s) => s.state === "passed").length,
+              suiteFailed: tenantSuites.filter((s) => s.state === "failed").length,
+              approvedBaselines: tenantBaselines.length,
+              auditEvents: tenantEvents.length,
+            },
+          }, correlationId);
+          return;
+        }
+
         // 39-agent catalog & health
         if (method === "GET" && pathname === "/api/agents") {
           const agents = checkAllAgentsHealth();
@@ -311,7 +386,67 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
           };
           projects.set(proj.id, proj);
           auditLog.recordEvent({ tenantId, actorId: tenantId, action: "CREATE_PROJECT", resourceType: "project", resourceId: proj.id, outcome: "allowed", detail: `name=${proj.name}` });
-          sendJson(res, 201, proj);
+          sendJson(res, 201, proj, correlationId);
+          return;
+        }
+
+        // Project-level get & admin-only delete (strict RBAC + tenant isolation)
+        const projMatch = pathname.match(/^\/api\/projects\/([a-zA-Z0-9-]+)$/);
+        if (projMatch && method === "GET") {
+          const p = projects.get(projMatch[1]!);
+          if (!p || p.tenantId !== tenantId) {
+            sendJson(res, 404, { error: "Project not found.", code: "NOT_FOUND", correlationId }, correlationId);
+            return;
+          }
+          sendJson(res, 200, p, correlationId);
+          return;
+        }
+        if (projMatch && method === "DELETE") {
+          if (userRole !== "admin" && userRole !== "owner") {
+            auditLog.recordEvent({ tenantId, actorId: tenantId, action: "DELETE_PROJECT", resourceType: "project", resourceId: projMatch[1]!, outcome: "denied", detail: `role=${userRole} denied`, correlationId });
+            sendJson(res, 403, { error: "Forbidden: only admin or owner can delete projects.", code: "FORBIDDEN", correlationId }, correlationId);
+            return;
+          }
+          const p = projects.get(projMatch[1]!);
+          if (!p || p.tenantId !== tenantId) {
+            sendJson(res, 404, { error: "Project not found.", code: "NOT_FOUND", correlationId }, correlationId);
+            return;
+          }
+          projects.delete(p.id);
+          auditLog.recordEvent({ tenantId, actorId: tenantId, action: "DELETE_PROJECT", resourceType: "project", resourceId: p.id, outcome: "allowed", detail: `name=${p.name}`, correlationId });
+          sendJson(res, 200, { deleted: true, id: p.id }, correlationId);
+          return;
+        }
+
+        // Formula-injection-safe CSV export of tenant run history
+        if (method === "GET" && pathname === "/api/runs/export.csv") {
+          const rows = Array.from(runs.values())
+            .filter((r) => r.tenantId === tenantId)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          const lines = [
+            ["runId", "projectId", "targetUrl", "status", "createdAt", "completedAt", "releaseGate"].map(csvSafeCell).join(","),
+            ...rows.map((r) =>
+              [
+                r.id,
+                r.projectId ?? "",
+                r.targetUrl,
+                r.status,
+                r.createdAt,
+                r.completedAt ?? "",
+                r.result?.releaseGate?.decision ?? "",
+              ]
+                .map(csvSafeCell)
+                .join(",")
+            ),
+          ];
+          res.writeHead(200, {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="runs-export.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+            "X-Correlation-Id": correlationId,
+          });
+          res.end(lines.join("\n"));
           return;
         }
 
@@ -513,6 +648,148 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
           return;
         }
 
+        // Tenant-scoped Evidence Artifacts listing & content retrieval
+        const artContentMatch = pathname.match(/^\/api\/runs\/([a-zA-Z0-9-]+)\/artifacts\/([a-zA-Z0-9-]+)$/);
+        if (method === "GET" && artContentMatch) {
+          const found = evidenceStore.getContentForTenant(artContentMatch[2]!, tenantId);
+          if (!found || found.artifact.runId !== artContentMatch[1]) {
+            sendJson(res, 404, { error: "Artifact not found." });
+            return;
+          }
+          res.writeHead(200, {
+            "Content-Type": found.artifact.mimeType,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+            "X-Artifact-Sha256": found.artifact.sha256,
+          });
+          res.end(found.content);
+          return;
+        }
+
+        const artListMatch = pathname.match(/^\/api\/runs\/([a-zA-Z0-9-]+)\/artifacts$/);
+        if (method === "GET" && artListMatch) {
+          const artifacts = evidenceStore.listForRun(artListMatch[1]!, tenantId);
+          sendJson(res, 200, { runId: artListMatch[1], total: artifacts.length, artifacts });
+          return;
+        }
+
+        // Phase 3 — Real-World Declarative Suite Execution Engine
+        if (method === "GET" && pathname === "/api/suites/runs") {
+          const list = Array.from(suiteRuns.values())
+            .filter((s) => s.tenantId === tenantId)
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+            .slice(0, 50);
+          sendJson(res, 200, { tenantId, total: list.length, runs: list });
+          return;
+        }
+
+        if (method === "POST" && pathname === "/api/suites/execute") {
+          if (userRole === "viewer") {
+            sendJson(res, 403, { error: "Forbidden: viewer role cannot execute suites." });
+            return;
+          }
+          const body = await readJsonBody(req);
+          const suiteType = String(body.suiteType ?? "browser") as ExecutionSuiteType;
+          const result = await executionEngine.executeSuite({
+            tenantId,
+            projectId: String(body.projectId ?? tenantId),
+            suiteName: String(body.suiteName ?? `${suiteType} suite`).slice(0, 120),
+            suiteType,
+            targetUrl: String(body.targetUrl ?? "").trim(),
+            authorization: { confirmed: body.confirmedAuthorized === true, scopeNote: `platform-suite:${tenantId}` },
+            sourcePlanId: typeof body.sourcePlanId === "string" ? body.sourcePlanId : undefined,
+            browserTestCases: Array.isArray(body.browserTestCases) ? (body.browserTestCases as Parameters<typeof executionEngine.executeSuite>[0]["browserTestCases"]) : undefined,
+            apiTestCases: Array.isArray(body.apiTestCases) ? (body.apiTestCases as Parameters<typeof executionEngine.executeSuite>[0]["apiTestCases"]) : undefined,
+            performanceTestCases: Array.isArray(body.performanceTestCases) ? (body.performanceTestCases as Parameters<typeof executionEngine.executeSuite>[0]["performanceTestCases"]) : undefined,
+            perfIntelConfig: body.perfIntelConfig && typeof body.perfIntelConfig === "object" ? (body.perfIntelConfig as { cacheMode?: "cold" | "warm"; repetitions?: number }) : undefined,
+            timeoutMs: typeof body.timeoutMs === "number" ? body.timeoutMs : undefined,
+            maxRetries: typeof body.maxRetries === "number" ? body.maxRetries : undefined,
+            options: { allowLoopbackForLocalTesting: allowLoopback, skipDnsLookup },
+          });
+          suiteRuns.set(result.runId, result);
+          auditLog.recordEvent({ tenantId, actorId: tenantId, action: "EXECUTE_SUITE", resourceType: "run", resourceId: result.runId, outcome: result.state === "blocked" ? "denied" : result.state === "passed" ? "allowed" : "error", detail: `type=${result.suiteType} state=${result.state}` });
+          sendJson(res, result.state === "blocked" ? 400 : 200, result);
+          return;
+        }
+
+        // Phase 4 — Independent Verification & Performance Intelligence Routes
+        if (method === "POST" && pathname === "/api/verify/audit") {
+          const body = await readJsonBody(req);
+          const rec = body as unknown as ExecutionAuditRecord;
+          const audited = auditExecutionRecord(
+            { ...rec, tenantId },
+            evidenceStore,
+            {
+              expectedProjectId: typeof body.expectedProjectId === "string" ? body.expectedProjectId : undefined,
+              expectedRunId: typeof body.expectedRunId === "string" ? body.expectedRunId : undefined,
+            }
+          );
+          auditLog.recordEvent({ tenantId, actorId: tenantId, action: "AUDIT_EXECUTION", resourceType: "run", resourceId: audited.runId || "unknown", outcome: audited.outcome === "invalid_evidence" ? "error" : "allowed", detail: `outcome=${audited.outcome}`, correlationId: audited.correlationId });
+          sendJson(res, 200, audited);
+          return;
+        }
+
+        if (method === "POST" && pathname === "/api/verify/ai-claims") {
+          const body = await readJsonBody(req);
+          const claims = Array.isArray(body.claims) ? (body.claims as AiFindingClaim[]) : [];
+          const knownIds = new Set(Array.isArray(body.knownEvidenceIds) ? (body.knownEvidenceIds as string[]) : []);
+          const actualMetrics = body.actualMetrics && typeof body.actualMetrics === "object" ? (body.actualMetrics as Record<string, number>) : {};
+          const results = auditAiFindingClaims(claims, knownIds, actualMetrics);
+          sendJson(res, 200, { total: results.length, results });
+          return;
+        }
+
+        if (method === "GET" && pathname === "/api/baselines") {
+          const list = baselineRegistry.listForTenant(tenantId);
+          sendJson(res, 200, { tenantId, total: list.length, baselines: list });
+          return;
+        }
+
+        if (method === "POST" && pathname === "/api/baselines/approve") {
+          if (userRole === "viewer") {
+            sendJson(res, 403, { error: "Forbidden: viewer role cannot approve baselines." });
+            return;
+          }
+          const body = await readJsonBody(req);
+          const samples = Array.isArray(body.samples) ? (body.samples as PerformanceSampleRecord[]) : [];
+          const stats = calculatePerformanceStats({
+            samples,
+            totalDurationMs: Number(body.totalDurationMs ?? 0),
+            workloadLabel: String(body.workloadLabel ?? "default"),
+            environment: String(body.environment ?? "staging"),
+          });
+          const baseline = baselineRegistry.approve({
+            tenantId,
+            projectId: String(body.projectId ?? tenantId),
+            appVersion: String(body.appVersion ?? "0.0.0"),
+            approvedBy: `${tenantId}:${userRole}`,
+            sourceRunId: String(body.sourceRunId ?? ""),
+            verificationOutcome: String(body.verificationOutcome ?? "inconclusive") as VerificationOutcome,
+            stats,
+          });
+          auditLog.recordEvent({ tenantId, actorId: tenantId, action: "APPROVE_BASELINE", resourceType: "project", resourceId: baseline.id, outcome: "allowed", detail: `workload=${baseline.workloadLabel} version=${baseline.appVersion}` });
+          sendJson(res, 201, baseline);
+          return;
+        }
+
+        if (method === "POST" && pathname === "/api/perf-intel/evaluate") {
+          const body = await readJsonBody(req);
+          const samples = Array.isArray(body.samples) ? (body.samples as PerformanceSampleRecord[]) : [];
+          const stats = calculatePerformanceStats({
+            samples,
+            totalDurationMs: Number(body.totalDurationMs ?? 0),
+            workloadLabel: String(body.workloadLabel ?? "default"),
+            environment: String(body.environment ?? "staging"),
+          });
+          const baseline = baselineRegistry.getForProjectWorkload(tenantId, String(body.projectId ?? tenantId), stats.workloadLabel);
+          const comparison = baseline
+            ? compareAgainstApprovedBaseline(baseline, stats, String(body.appVersion ?? "current"))
+            : undefined;
+          const bottlenecks = detectStructuredBottlenecks({ samples, stats, comparison });
+          sendJson(res, 200, { stats, comparison, bottlenecks });
+          return;
+        }
+
         // Datasets Registry
         if (method === "GET" && pathname === "/api/datasets") {
           sendJson(res, 200, {
@@ -699,17 +976,27 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
             });
           }
 
+          const existingConv = conversations.get(conversationId);
+          const conversationHistory =
+            existingConv && existingConv.tenantId === tenantId
+              ? existingConv.messages.slice(-6).map((m) => ({
+                  role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
+                  content: m.content,
+                  at: m.at,
+                }))
+              : [];
+
           const reply = await new AITestingAssistantAgent().run({
             conversationId,
             tenantId,
             message,
             selectedRunId,
             targetUrl: typeof body.targetUrl === "string" ? body.targetUrl : undefined,
+            conversationHistory,
             availableRuns: snapshots,
             options: { userRole },
           });
 
-          const existingConv = conversations.get(conversationId);
           if (existingConv && existingConv.tenantId === tenantId) {
             existingConv.messages.push(
               { role: "user", content: message.slice(0, 1000), at: new Date().toISOString() },
@@ -747,8 +1034,22 @@ export async function startPlatformServer(options?: PlatformServerOptions): Prom
         sendJson(res, 404, { error: "API route not found." });
         return;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        sendJson(res, msg === "BODY_TOO_LARGE" ? 413 : 400, { error: msg });
+        const msg = err instanceof Error ? err.message : "Bad request";
+        const isTooLarge = msg === "BODY_TOO_LARGE";
+        const isSyntax = err instanceof SyntaxError;
+        const safeMsg = isTooLarge
+          ? "Request body exceeds 1 MB limit."
+          : isSyntax
+            ? "Invalid JSON request body."
+            : msg.startsWith("BASELINE_REJECTED:")
+              ? msg
+              : "Request failed validation.";
+        sendJson(
+          res,
+          isTooLarge ? 413 : 400,
+          { error: safeMsg, code: isTooLarge ? "BODY_TOO_LARGE" : isSyntax ? "INVALID_JSON" : "BAD_REQUEST", correlationId },
+          correlationId
+        );
         return;
       }
     }
