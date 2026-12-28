@@ -180,7 +180,11 @@ export async function runWebsitePerformanceIntelligence(
                 obsData.longTaskBlockingMs += Math.max(0, Math.round(entry.duration - 50));
               }
             });
-            o.observe({ type: "longtask", buffered: true });
+            try {
+              o.observe({ type: "longtask", buffered: true });
+            } catch {
+              o.observe({ entryTypes: ["longtask"] });
+            }
             observers.longtask = o;
           } catch {}
         });

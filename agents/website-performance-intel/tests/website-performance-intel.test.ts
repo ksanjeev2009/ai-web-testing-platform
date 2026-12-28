@@ -96,7 +96,10 @@ describe("Agent 38 — WebsitePerformanceIntelligenceAgent", () => {
     });
     assert.equal(slow.overallStatus, "FAIL");
     assert.ok(slow.findings.some((f) => f.category === "ttfb"));
-    assert.ok(slow.findings.some((f) => f.category === "main_thread"));
+    assert.ok(
+      slow.findings.some((f) => f.category === "main_thread"),
+      `Expected main_thread finding; got vitals=${JSON.stringify(slow.samples[0]?.vitals)} findings=${JSON.stringify(slow.findings.map((f) => ({ c: f.category, v: f.measuredValue })))} ua=${slow.environment.browser}`
+    );
     assert.ok(slow.findings.some((f) => f.category === "reliability"));
     assert.ok(slow.findings.some((f) => f.category === "backend_telemetry" && f.label === "strongly_supported_diagnosis"));
     // Incompatible cache mode MUST warn instead of falsely claiming regression
